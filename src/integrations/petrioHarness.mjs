@@ -105,6 +105,14 @@ const TOOL_DEFINITIONS = [
   }
 ];
 
+const SUPPORTED_TOOL_IDS = new Set([
+  "get_petrio_status",
+  "get_project_tasks",
+  "get_personal_activity",
+  "get_calendar_events",
+  "read_journal"
+]);
+
 export class PetrioHarnessClient {
   constructor({
     url = process.env.ALFIE_PETRIO_ADAPTER_URL || "http://petrio:3000/v1/alfie-core/tools/run",
@@ -149,6 +157,7 @@ export function registerPetrioHarnessTools(registry, client) {
   if (!client?.enabled) return [];
   const registered = [];
   for (const definition of TOOL_DEFINITIONS) {
+    if (!SUPPORTED_TOOL_IDS.has(definition.id)) continue;
     registered.push(registry.register({
       ...definition,
       risk: "read",
