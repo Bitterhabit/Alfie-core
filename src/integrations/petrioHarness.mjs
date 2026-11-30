@@ -50,6 +50,49 @@ const TOOL_DEFINITIONS = [
     }
   },
   {
+    id: "create_task",
+    name: "Create Petrio task",
+    description: "Create a task in the current user's Petrio calendar. This operation always requires explicit user approval.",
+    trust: "external", network: true, externalAction: false, risk: "write",
+    tags: ["calendar", "task", "create", "todo"],
+    scope: "calendar:write",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", minLength: 1, maxLength: 180 },
+        date: { type: "string", format: "date" },
+        startTime: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        endTime: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        notes: { type: "string", maxLength: 5000 },
+        category: { type: "string", maxLength: 80 },
+        reminderMinutes: { type: "integer", minimum: 0, maximum: 10080 }
+      },
+      required: ["title"],
+      additionalProperties: false
+    }
+  },
+  {
+    id: "create_reminder",
+    name: "Create Petrio reminder",
+    description: "Create a reminder in the current user's Petrio calendar. This operation always requires explicit user approval.",
+    trust: "external", network: true, externalAction: false, risk: "write",
+    tags: ["calendar", "reminder", "create", "notification"],
+    scope: "calendar:write",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", minLength: 1, maxLength: 180 },
+        date: { type: "string", format: "date" },
+        startTime: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
+        notes: { type: "string", maxLength: 5000 },
+        category: { type: "string", maxLength: 80 },
+        reminderMinutes: { type: "integer", minimum: 0, maximum: 10080 }
+      },
+      required: ["title"],
+      additionalProperties: false
+    }
+  },
+  {
     id: "read_journal",
     name: "Read Journal entries",
     description: "Search or read selected Journal entries belonging to the current user.",
@@ -110,7 +153,9 @@ const SUPPORTED_TOOL_IDS = new Set([
   "get_project_tasks",
   "get_personal_activity",
   "get_calendar_events",
-  "read_journal"
+  "read_journal",
+  "create_task",
+  "create_reminder"
 ]);
 
 export class PetrioHarnessClient {
@@ -129,8 +174,11 @@ export class PetrioHarnessClient {
       Boolean(identityAuth?.configured) && typeof fetchImpl === "function";
   }
 
-  async run(userId, toolId, args = {}, { signal } = {}) {
+  async run(userId, toolId, args = {}, { signal, idempotencyKey } = {}) {
     if (!this.enabled) throw Object.assign(new Error("Petrio tool integration is not configured."), { status: 503 });
+    if (["create_task", "create_reminder"].includes(toolId) && !idempotencyKey) {
+      throw Object.assign(new Error("An approved-action idempotency key is required for Petrio calendar writes."), { status: 400 });
+    }
     const method = "POST";
     const requestPath = this.url.pathname + this.url.search;
     const identity = this.identityAuth.sign(userId, { method, path: requestPath });
@@ -141,7 +189,7 @@ export class PetrioHarnessClient {
         "content-type": "application/json",
         ...identity
       },
-      body: JSON.stringify({ tool: toolId, arguments: args }),
+      body: JSON.stringify({ tool: toolId, arguments: args, ...(idempotencyKey ? { idempotencyKey } : {}) }),
       redirect: "error",
       signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : AbortSignal.timeout(20000)
     });
@@ -160,9 +208,12 @@ export function registerPetrioHarnessTools(registry, client) {
     if (!SUPPORTED_TOOL_IDS.has(definition.id)) continue;
     registered.push(registry.register({
       ...definition,
-      risk: "read",
+      risk: definition.risk || "read",
       inputSchema: definition.inputSchema || { type: "object", properties: {}, additionalProperties: false },
-      handler: async (args, { userId, signal }) => client.run(userId, definition.id, args, { signal })
+      handler: async (args, { userId, signal, actionId }) => client.run(userId, definition.id, args, {
+        signal,
+        ...(definition.risk === "write" ? { idempotencyKey: actionId } : {})
+      })
     }));
   }
   return registered;
