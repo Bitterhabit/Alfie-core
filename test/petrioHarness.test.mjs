@@ -98,3 +98,53 @@ test("Calendar and Journal tools enforce their strict input schemas", () => {
   assert.doesNotThrow(() => dispatcher.validate(journal, { latest: true, limit: 2 }));
   assert.throws(() => dispatcher.validate(journal, {}), { code: "TOOL_VALIDATION_FAILED" });
 });
+
+test("approved Petrio task writes carry the exact approval ID as an idempotency key", async () => {
+  const identityAuth = createPetrioIdentityAuth({ secret: "identity-secret-".repeat(3) });
+  const captured = [];
+  const client = new PetrioHarnessClient({
+    serviceToken: "service-token-".repeat(3),
+    identityAuth,
+    fetchImpl: async (_url, options) => {
+      captured.push(JSON.parse(options.body));
+      return new Response(JSON.stringify({ success: true, result: { created: true } }), { status: 200 });
+    }
+  });
+  const registry = new ToolRegistry();
+  registerPetrioHarnessTools(registry, client);
+
+  let pending = null;
+  const pendingActionStore = {
+    async create(_userId, value) {
+      pending = { id: "approved-action-id-123456", ...value, expiresAt: Date.now() + 60000 };
+      return pending;
+    },
+    async take(_userId, actionId) {
+      assert.equal(actionId, pending.id);
+      const value = pending;
+      pending = null;
+      return value;
+    }
+  };
+  const dispatcher = new ToolDispatcher({
+    registry,
+    permissionStore: { list: async () => ["calendar:write"] },
+    pendingActionStore
+  });
+
+  const proposal = await dispatcher.dispatch({
+    userId: "petrio-user-1",
+    toolId: "create_task",
+    args: { title: "Walk Millie", date: "2026-12-01" },
+    turnId: "turn-task-approval"
+  });
+  assert.equal(proposal.status, "awaiting_user_approval");
+  assert.equal(captured.length, 0);
+
+  const result = await dispatcher.approve("petrio-user-1", proposal.actionId);
+  assert.equal(result.status, "completed");
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].tool, "create_task");
+  assert.equal(captured[0].idempotencyKey, proposal.actionId);
+});
+
