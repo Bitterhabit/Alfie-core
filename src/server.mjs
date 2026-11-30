@@ -65,11 +65,17 @@ async function resolveIdentity(identityAuth, identityLinkStore, headers, request
   return { ...identity, userId: canonicalUserId };
 }
 
+const LINKABLE_IDENTITY_PROVIDERS = new Set(["standalone-ui", "atlas"]);
+
 function createDefaultIdentityAuth() {
   const providers = [createPetrioIdentityAuth()];
   const standaloneSecret = process.env.ALFIE_CORE_STANDALONE_IDENTITY_SECRET || "";
   if (Buffer.byteLength(standaloneSecret, "utf8") >= 32) {
     providers.push(createSignedIdentityAuth({ secret: standaloneSecret, providerId: "standalone-ui" }));
+  }
+  const atlasSecret = process.env.ALFIE_CORE_ATLAS_IDENTITY_SECRET || "";
+  if (Buffer.byteLength(atlasSecret, "utf8") >= 32) {
+    providers.push(createSignedIdentityAuth({ secret: atlasSecret, providerId: "atlas" }));
   }
   return createIdentityAuthRegistry(providers);
 }
@@ -353,7 +359,7 @@ export function createAlfieCoreServer({
     if (req.method === "POST" && url.pathname === "/v1/identity/link") {
       try {
         const identity = identityAuth.verify(req.headers, { method: req.method, path: url.pathname + url.search });
-        if (identity.providerId !== "standalone-ui") return json(res, 403, { error: "Only the standalone interface identity can consume an account-link code." });
+        if (!LINKABLE_IDENTITY_PROVIDERS.has(identity.providerId)) return json(res, 403, { error: "This identity provider cannot consume an account-link code." });
         const body = await readJsonBody(req);
         return json(res, 200, await identityLinkStore.consumeCode(identity.providerId, identity.userId, body.code));
       } catch (error) {
@@ -364,7 +370,7 @@ export function createAlfieCoreServer({
     if (req.method === "POST" && url.pathname === "/v1/identity/unlink") {
       try {
         const identity = identityAuth.verify(req.headers, { method: req.method, path: url.pathname + url.search });
-        if (identity.providerId !== "standalone-ui") return json(res, 403, { error: "Only the standalone interface identity can unlink itself." });
+        if (!LINKABLE_IDENTITY_PROVIDERS.has(identity.providerId)) return json(res, 403, { error: "This identity provider cannot unlink itself." });
         return json(res, 200, await identityLinkStore.unlink(identity.providerId, identity.userId));
       } catch (error) {
         return json(res, error.status || 401, { error: error.message, ...(error.code ? { code: error.code } : {}) });
