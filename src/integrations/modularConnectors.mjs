@@ -82,14 +82,14 @@ export function getModularIntegrationsStatus({ petrioHarnessClient = null, env =
     },
     {
       id: "petrio_write",
-      name: "Petrio Write & Draft Adapters",
+      name: "Petrio Calendar & Personal Data",
       category: "petrio",
       configured: Boolean(petrioHarnessClient?.enabled),
       mode: petrioHarnessClient?.enabled ? "connected" : "awaiting-env",
       requiredEnv: ["ALFIE_PETRIO_ADAPTER_URL", "ALFIE_CORE_SERVICE_TOKEN", "ALFIE_CORE_PETRIO_IDENTITY_SECRET"],
-      scopes: ["calendar:write"],
-      tools: ["petrio.calendar.create_event", "create_task", "create_reminder"],
-      description: "Approval-gated task, reminder and calendar event creation in the current user's Petrio Calendar. Journal content belongs in Atlas."
+      scopes: ["petrio:activity:read", "calendar:read", "journal:read", "calendar:write"],
+      tools: ["get_personal_activity", "get_calendar_events", "read_journal", "create_task", "create_reminder", "petrio.calendar.create_event"],
+      description: "Read the current user's calendar and Journal data, plus approval-gated task, reminder and event creation. Journal content belongs in Atlas for long-term storage."
     },
     {
       id: "github",
