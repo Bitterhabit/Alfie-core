@@ -27,6 +27,10 @@ test("Petrio harness client sends a signed identity to the internal read-only ad
   assert.equal(captured.options.signal.aborted, false);
   controller.abort();
   assert.equal(captured.options.signal.aborted, true);
+  await client.run("petrio-user-1", "create_task", { title: "Walk Millie" }, { idempotencyKey: "approved-action-id-123456" });
+  assert.deepEqual(JSON.parse(captured.options.body), {
+    tool: "create_task", arguments: { title: "Walk Millie" }, idempotencyKey: "approved-action-id-123456"
+  });
   assert.equal(captured.url, "http://petrio:3000/v1/alfie-core/tools/run");
   assert.equal(captured.options.headers.authorization, `Bearer ${token}`);
   assert.equal(captured.options.redirect, "error");
@@ -44,8 +48,13 @@ test("registers the existing Petrio read-only harness tools with separate permis
   });
   const registry = new ToolRegistry();
   const registered = registerPetrioHarnessTools(registry, client);
-  assert.equal(registered.length, 5);
-  assert.ok(registered.every((tool) => tool.risk === "read" && !tool.requiresApproval));
+  assert.equal(registered.length, 7);
+  const readTools = registered.filter((tool) => tool.risk === "read");
+  const writeTools = registered.filter((tool) => tool.risk === "write");
+  assert.equal(readTools.length, 5);
+  assert.ok(readTools.every((tool) => !tool.requiresApproval));
+  assert.equal(writeTools.length, 2);
+  assert.ok(writeTools.every((tool) => tool.requiresApproval && tool.scope === "calendar:write"));
   assert.ok(registered.every((tool) => tool.trust === "external" && tool.untrustedOutput));
   assert.ok(registry.list().some((tool) => tool.id === "get_personal_activity" && tool.scope === "petrio:activity:read"));
   assert.equal(registry.tools.has("get_quest_progress"), false);
@@ -57,6 +66,11 @@ test("registers the existing Petrio read-only harness tools with separate permis
   const journal = registry.tools.get("read_journal");
   assert.equal(journal.scope, "journal:read");
   assert.equal(journal.inputSchema.anyOf.length, 3);
+  const createTask = registry.tools.get("create_task");
+  assert.equal(createTask.risk, "write");
+  assert.equal(createTask.requiresApproval, true);
+  assert.equal(createTask.inputSchema.required.includes("title"), true);
+  assert.equal(registry.tools.get("create_reminder").requiresApproval, true);
 });
 
 test("does not register Petrio tools until the private adapter is configured", () => {
