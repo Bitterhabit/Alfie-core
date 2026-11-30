@@ -335,7 +335,7 @@ export class ToolDispatcher {
     const safetyCeiling = AbortSignal.timeout(300_000);
     const executionSignal = signal ? AbortSignal.any([signal, safetyCeiling]) : safetyCeiling;
     try {
-      result = await this.executeWithMiddleware(tool, action.arguments, { userId, toolId: tool.id, approved: true, approvalGuard: action.approvalGuard }, executionSignal);
+      result = await this.executeWithMiddleware(tool, action.arguments, { userId, toolId: tool.id, actionId, approved: true, approvalGuard: action.approvalGuard }, executionSignal);
     } catch (error) {
       // A network/external handler may have committed a side effect before a
       // timeout, disconnect, or lost response. Never label that as a clean failure.
