@@ -2,7 +2,7 @@ const TOOL_DEFINITIONS = [
   {
     id: "get_petrio_status",
     name: "Petrio status",
-    description: "Read Petrio's installed version and high-level platform status.",
+    description: "Read Petrio's installed version and confirm the signed user account is active.",
     trust: "external", network: false, externalAction: false,
     tags: ["petrio", "system", "status", "health", "version"],
     scope: "petrio:status:read"
