@@ -86,10 +86,10 @@ export function getModularIntegrationsStatus({ petrioHarnessClient = null, env =
       category: "petrio",
       configured: Boolean(petrioHarnessClient?.enabled),
       mode: petrioHarnessClient?.enabled ? "connected" : "awaiting-env",
-      requiredEnv: ["ALFIE_PETRIO_ADAPTER_URL", "ALFIE_CORE_SERVICE_TOKEN"],
-      scopes: ["mail:draft", "calendar:write", "journal:write"],
-      tools: ["petrio.mail.draft", "petrio.calendar.create_event", "petrio.journal.append"],
-      description: "Approval-gated mail drafting, calendar event creation, and journal entry appending via Petrio."
+      requiredEnv: ["ALFIE_PETRIO_ADAPTER_URL", "ALFIE_CORE_SERVICE_TOKEN", "ALFIE_CORE_PETRIO_IDENTITY_SECRET"],
+      scopes: ["calendar:write"],
+      tools: ["petrio.calendar.create_event", "create_task", "create_reminder"],
+      description: "Approval-gated task, reminder and calendar event creation in the current user's Petrio Calendar. Journal content belongs in Atlas."
     },
     {
       id: "github",
@@ -299,69 +299,26 @@ export function registerModularConnectorTools(
     }
   });
 
-  // ── 2. Petrio Write & Draft Adapters (Approval-Gated) ──
-  registry.register({
-    id: "petrio.mail.draft",
-    name: "Draft Petrio email",
-    description: "Create a reviewable email draft in Petrio Mail (never sends directly without explicit review).",
-    scope: "mail:draft",
-    risk: "draft",
-    trust: "external",
-    network: false,
-    externalAction: true,
-    tags: ["petrio", "mail", "email", "draft"],
-    inputSchema: {
-      type: "object",
-      properties: {
-        to: { type: "string", minLength: 3, maxLength: 160 },
-        subject: { type: "string", minLength: 1, maxLength: 180 },
-        body: { type: "string", minLength: 1, maxLength: 8000 }
-      },
-      required: ["to", "subject", "body"],
-      additionalProperties: false
-    },
-    approvalPreview(args) {
-      return `Draft email to ${args.to}: "${args.subject}"`;
-    },
-    dryRun(args) {
-      return {
-        risk: "draft",
-        affectedResource: `petrio:mail:draft:${args.to}`,
-        reversible: true,
-        rollbackPlan: "Delete the unsent draft in Petrio Mail.",
-        validationSteps: ["Confirm draft saved in Petrio Mail without sending"]
-      };
-    },
-    async handler(args, { userId }) {
-      if (!petrioHarnessClient?.enabled) {
-        return {
-          status: "local_draft_staged",
-          note: "Petrio adapter URL is not configured; draft prepared locally for copy/paste.",
-          draft: { to: args.to, subject: args.subject, body: args.body }
-        };
-      }
-      return petrioHarnessClient.runTool(userId, "petrio.mail.draft", args);
-    }
-  });
-
+  // ── 2. Petrio Calendar Event Adapter (Approval-Gated) ──
   registry.register({
     id: "petrio.calendar.create_event",
     name: "Create Petrio calendar event",
-    description: "Create an approval-gated calendar event in Petrio Calendar.",
+    description: "Create an approval-gated calendar event in the current user's Petrio Calendar.",
     scope: "calendar:write",
     risk: "write",
     trust: "external",
-    network: false,
-    externalAction: true,
+    network: true,
+    externalAction: false,
     tags: ["petrio", "calendar", "event", "schedule", "write"],
     inputSchema: {
       type: "object",
       properties: {
-        title: { type: "string", minLength: 1, maxLength: 160 },
-        date: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
-        startTime: { type: "string", pattern: "^\\d{2}:\\d{2}$" },
+        title: { type: "string", minLength: 1, maxLength: 180 },
+        date: { type: "string", format: "date" },
+        startTime: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
         durationMinutes: { type: "integer", minimum: 5, maximum: 480 },
-        notes: { type: "string", maxLength: 1000 }
+        notes: { type: "string", maxLength: 5000 },
+        category: { type: "string", maxLength: 80 }
       },
       required: ["title", "date"],
       additionalProperties: false
@@ -371,57 +328,18 @@ export function registerModularConnectorTools(
     },
     dryRun(args) {
       return {
-        risk: "write",
-        affectedResource: `petrio:calendar:${args.date}`,
-        reversible: true,
-        rollbackPlan: "Delete the created event in Petrio Calendar.",
-        validationSteps: ["Confirm event appears on target date"]
+        summary: `Create event: ${args.title}`,
+        riskLevel: "medium",
+        affectedResource: `Petrio Calendar · ${args.date}`,
+        rollbackPlan: "Delete the newly created event from Petrio Calendar.",
+        validationSteps: ["Confirm the event appears on the selected date."]
       };
     },
-    async handler(args, { userId }) {
+    async handler(args, { userId, actionId }) {
       if (!petrioHarnessClient?.enabled) {
-        throw Object.assign(new Error("Petrio adapter is not configured (set ALFIE_PETRIO_ADAPTER_URL)."), { status: 503 });
+        throw Object.assign(new Error("Petrio adapter is not configured."), { status: 503 });
       }
-      return petrioHarnessClient.runTool(userId, "petrio.calendar.create_event", args);
-    }
-  });
-
-  registry.register({
-    id: "petrio.journal.append",
-    name: "Append Petrio journal entry",
-    description: "Append a timestamped reflection or note to Petrio Journal (approval-gated).",
-    scope: "journal:write",
-    risk: "write",
-    trust: "external",
-    network: false,
-    externalAction: true,
-    tags: ["petrio", "journal", "write", "reflection"],
-    inputSchema: {
-      type: "object",
-      properties: {
-        title: { type: "string", minLength: 1, maxLength: 160 },
-        body: { type: "string", minLength: 1, maxLength: 8000 }
-      },
-      required: ["title", "body"],
-      additionalProperties: false
-    },
-    approvalPreview(args) {
-      return `Append journal entry "${args.title}"`;
-    },
-    dryRun(args) {
-      return {
-        risk: "write",
-        affectedResource: `petrio:journal:${args.title}`,
-        reversible: true,
-        rollbackPlan: "Edit or remove the appended journal entry in Petrio.",
-        validationSteps: ["Confirm journal entry ID returned by Petrio"]
-      };
-    },
-    async handler(args, { userId }) {
-      if (!petrioHarnessClient?.enabled) {
-        throw Object.assign(new Error("Petrio adapter is not configured (set ALFIE_PETRIO_ADAPTER_URL)."), { status: 503 });
-      }
-      return petrioHarnessClient.runTool(userId, "petrio.journal.append", args);
+      return petrioHarnessClient.run(userId, "create_event", args, { idempotencyKey: actionId });
     }
   });
 
