@@ -56,6 +56,14 @@ const TOOL_DEFINITIONS = [
     trust: "external", network: true, externalAction: false, risk: "write",
     tags: ["calendar", "task", "create", "todo"],
     scope: "calendar:write",
+    approvalPreview: (args) => `Create Petrio task “${args.title}”${args.date ? ` for ${args.date}` : " for today"}.`,
+    dryRun: (args) => ({
+      summary: `Create task: ${args.title}`,
+      riskLevel: "medium",
+      affectedResource: "Current user's Petrio Calendar",
+      rollbackPlan: "Delete the newly created task from Petrio Calendar.",
+      validationSteps: ["Confirm the task appears in Petrio Calendar."]
+    }),
     inputSchema: {
       type: "object",
       properties: {
@@ -78,6 +86,14 @@ const TOOL_DEFINITIONS = [
     trust: "external", network: true, externalAction: false, risk: "write",
     tags: ["calendar", "reminder", "create", "notification"],
     scope: "calendar:write",
+    approvalPreview: (args) => `Create Petrio reminder “${args.title}”${args.date ? ` for ${args.date}` : " for today"}.`,
+    dryRun: (args) => ({
+      summary: `Create reminder: ${args.title}`,
+      riskLevel: "medium",
+      affectedResource: "Current user's Petrio Calendar",
+      rollbackPlan: "Delete the newly created reminder from Petrio Calendar.",
+      validationSteps: ["Confirm the reminder appears in Petrio Calendar."]
+    }),
     inputSchema: {
       type: "object",
       properties: {
