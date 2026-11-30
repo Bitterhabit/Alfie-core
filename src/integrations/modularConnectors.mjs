@@ -10,7 +10,7 @@ import { registerWebResearchTools } from "./webResearch.mjs";
  * Permissioned, schema-validated, dry-run-previewable connectors:
  *  1. Local Notes / Workspace Files connector: notes.list, notes.read, notes.write
  *     (strict path.resolve + path.sep + symlink confinement per user)
- *  2. Petrio write/draft adapters: petrio.mail.draft, petrio.calendar.create_event, petrio.journal.append
+ *  2. Petrio Calendar event adapter: approval-gated event creation via the signed service API
  *  3. GitHub read/draft connector: github.repo.inspect, github.issue.draft (pinned to api.github.com)
  *  4. Proxmox / Homelab read connector: proxmox.cluster.status
  */
