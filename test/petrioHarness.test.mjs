@@ -44,10 +44,13 @@ test("registers the existing Petrio read-only harness tools with separate permis
   });
   const registry = new ToolRegistry();
   const registered = registerPetrioHarnessTools(registry, client);
-  assert.equal(registered.length, 8);
+  assert.equal(registered.length, 5);
   assert.ok(registered.every((tool) => tool.risk === "read" && !tool.requiresApproval));
   assert.ok(registered.every((tool) => tool.trust === "external" && tool.untrustedOutput));
   assert.ok(registry.list().some((tool) => tool.id === "get_personal_activity" && tool.scope === "petrio:activity:read"));
+  assert.equal(registry.tools.has("get_quest_progress"), false);
+  assert.equal(registry.tools.has("get_petrio_world_model"), false);
+  assert.equal(registry.tools.has("get_implementation_audit"), false);
   const calendar = registry.tools.get("get_calendar_events");
   assert.equal(calendar.scope, "calendar:read");
   assert.equal(calendar.inputSchema.properties.startDate.format, "date");
