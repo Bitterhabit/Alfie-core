@@ -164,6 +164,8 @@ const TOOL_DEFINITIONS = [
   }
 ];
 
+const WRITE_TOOL_IDS = new Set(["create_task", "create_reminder", "create_event"]);
+
 const SUPPORTED_TOOL_IDS = new Set([
   "get_petrio_status",
   "get_project_tasks",
@@ -192,7 +194,7 @@ export class PetrioHarnessClient {
 
   async run(userId, toolId, args = {}, { signal, idempotencyKey } = {}) {
     if (!this.enabled) throw Object.assign(new Error("Petrio tool integration is not configured."), { status: 503 });
-    if (["create_task", "create_reminder"].includes(toolId) && !idempotencyKey) {
+    if (WRITE_TOOL_IDS.has(toolId) && !idempotencyKey) {
       throw Object.assign(new Error("An approved-action idempotency key is required for Petrio calendar writes."), { status: 400 });
     }
     const method = "POST";
