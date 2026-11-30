@@ -144,3 +144,25 @@ test("standalone identity can provision its own isolated Core workspace without 
     await fs.rm(directory, { recursive: true, force: true });
   }
 });
+
+test("default identity registry registers Atlas from its dedicated server-side secret", async () => {
+  const previous = process.env.ALFIE_CORE_ATLAS_IDENTITY_SECRET;
+  process.env.ALFIE_CORE_ATLAS_IDENTITY_SECRET = "atlas-identity-secret-with-at-least-32-bytes";
+  const server = createAlfieCoreServer({
+    serviceToken: "test-service-token-that-is-long-enough-32",
+    petrioHarnessClient: { enabled: false }
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch("http://127.0.0.1:" + server.address().port + "/v1/status", {
+      headers: { authorization: "Bearer test-service-token-that-is-long-enough-32" }
+    });
+    assert.equal(response.status, 200);
+    assert.ok((await response.json()).identityProviders.includes("atlas"));
+  } finally {
+    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    if (previous === undefined) delete process.env.ALFIE_CORE_ATLAS_IDENTITY_SECRET;
+    else process.env.ALFIE_CORE_ATLAS_IDENTITY_SECRET = previous;
+  }
+});
+
