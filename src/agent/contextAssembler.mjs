@@ -116,9 +116,8 @@ export function classifyLiveLookupIntent(userText) {
 
 const COMPLEX_TURN_PATTERN = /\b(build|create|generate|write|code|implement|refactor|debug|architect|design|plan|compare|analy[sz]e|explain in detail|essay|report|website|html|css|javascript|typescript|python|sql|script|dockerfile|yaml|json|summary|summarise|summarize|review|audit|roadmap|proposal)\b/i;
 
-export function isSimpleChatTurn({ userText = "", selectedTools = [], hasProject = false, hasDashboardContext = false } = {}) {
+export function isSimpleChatTurn({ userText = "", selectedTools = [] } = {}) {
   if (Array.isArray(selectedTools) && selectedTools.length > 0) return false;
-  if (hasProject || hasDashboardContext) return false;
   const text = String(userText || "").trim();
   if (!text || text.length > 160) return false;
   if (text.includes("```") || text.includes("\n") || /https?:\/\//i.test(text)) return false;
