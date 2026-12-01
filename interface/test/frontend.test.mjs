@@ -73,12 +73,12 @@ test("login screen removes hardcoded default credentials, updates asset version,
   const sw = await fs.readFile(new URL("sw.js", root), "utf8");
 
   assert.match(html, /styles\.css\?v=alfie-workspace-0\.10\.1/);
-  assert.match(html, /app\.js\?v=alfie-workspace-0\.10\.1/);
+  assert.match(html, /app\.js\?v=alfie-workspace-0\.10\.2/);
   assert.doesNotMatch(html, /value="admin"/);
   assert.doesNotMatch(html, /alfie123/);
   assert.match(html, /id="setup-form"/);
 
-  assert.match(sw, /alfie-core-v7/);
+  assert.match(sw, /alfie-core-v8/);
   assert.doesNotMatch(sw, /offline-mode-token/);
   assert.match(sw, /url\.pathname\.startsWith\("\/api\/"\)/);
 
