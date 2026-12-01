@@ -91,9 +91,14 @@ test("AgentLoop treats a provider socket reset after partial output as an interr
     resetTurn() {},
     dispatch: async () => ({ status: "completed", result: {} })
   };
+  let sentChunk = false;
   const body = new ReadableStream({
-    start(controller) {
-      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Partial before socket reset"}}]}\n\n'));
+    pull(controller) {
+      if (!sentChunk) {
+        sentChunk = true;
+        controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Partial before socket reset"}}]}\n\n'));
+        return;
+      }
       controller.error(new TypeError("socket reset"));
     }
   });
