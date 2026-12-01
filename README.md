@@ -23,6 +23,8 @@ The independent service currently provides:
 - Non-streaming model chat at `POST /v1/chat` and NDJSON streaming at `POST /v1/chat/stream`.
 - Provider failover both during health-based selection and when a provider fails before a response is established.
 - API-key-safe provider configuration output at `GET /v1/providers`.
+- **Stream integrity:** provider SSE/NDJSON streams must include an explicit completion marker (or a valid provider finish reason); the Core and browser both reject a turn without their own completion event. Partial text is preserved and labelled as interrupted rather than saved as a completed answer.
+- **Web research:** `web.research` searches the question and up to three angles, balances up to eight deduplicated sources across those searches, reads public text pages, and reports search failures and unreadable pages. A result is marked complete only when every search angle succeeds and every requested source is readable.
 
 The production agent harness is implemented in Node.js:
 
