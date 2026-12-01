@@ -7,6 +7,15 @@
  * and serialized post-approval continuation handoff.
  */
 
+export function assertStreamCompleted(finalEvent, label = "response") {
+  if (finalEvent?.type !== "done") {
+    const error = new Error(`The ${label} stream ended before Alfie confirmed completion.`);
+    error.code = "STREAM_INCOMPLETE";
+    throw error;
+  }
+  return finalEvent;
+}
+
 export const CHAT_LIFECYCLE_PHASES = Object.freeze({
   IDLE: "idle",
   SENDING: "sending",
@@ -258,6 +267,7 @@ export function createChatTurnLifecycle({ onChange = () => {} } = {}) {
 if (typeof globalThis !== "undefined") {
   globalThis.AlfieChatLifecycle = Object.freeze({
     CHAT_LIFECYCLE_PHASES,
-    createChatTurnLifecycle
+    createChatTurnLifecycle,
+    assertStreamCompleted
   });
 }
