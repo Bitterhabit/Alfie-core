@@ -653,6 +653,10 @@ export function registerWebResearchTools(registry, { fetchImpl = globalThis.fetc
       const searches = searchOutcomes.flatMap((outcome, index) => outcome.status === "fulfilled"
         ? [{ query: queries[index], ...outcome.value }]
         : []);
+      const failedSearchQueries = searchOutcomes.flatMap((outcome, index) => outcome.status === "rejected"
+        ? [{ query: queries[index], error: String(outcome.reason?.message || "Search failed.").slice(0, 180) }]
+        : []);
+      const searchCoverageComplete = failedSearchQueries.length === 0 && searches.length === queries.length;
       if (!searches.length) {
         const firstError = searchOutcomes.find((outcome) => outcome.status === "rejected")?.reason;
         throw firstError || Object.assign(new Error("No web research search completed successfully."), { status: 502 });
@@ -709,10 +713,14 @@ export function registerWebResearchTools(registry, { fetchImpl = globalThis.fetc
         searchQueries: queries,
         providers: [...new Set(searches.map((search) => search.provider))],
         requestedSources: targetCount,
+        searchQueriesSucceeded: searches.length,
+        searchQueriesFailed: failedSearchQueries.length,
+        failedSearchQueries,
+        searchCoverageComplete,
         sourcesFound,
         sourcesRead,
         unreadableSources: pages.length - sourcesRead,
-        researchComplete: sourcesRead >= targetCount,
+        researchComplete: searchCoverageComplete && sourcesRead >= targetCount,
         sources: pages
       };
     }
