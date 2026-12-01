@@ -657,22 +657,26 @@ export function registerWebResearchTools(registry, { fetchImpl = globalThis.fetc
         const firstError = searchOutcomes.find((outcome) => outcome.status === "rejected")?.reason;
         throw firstError || Object.assign(new Error("No web research search completed successfully."), { status: 502 });
       }
-      const uniqueResults = [];
       const seenUrls = new Set();
-      for (const search of searches) {
-        for (const result of search.results || []) {
-          let key = String(result.url || "").trim();
-          try {
-            const parsed = new URL(key);
-            parsed.hash = "";
-            key = parsed.protocol + "//" + parsed.host + parsed.pathname.replace(/\/$/, "") + parsed.search;
-          } catch {}
-          if (!key || seenUrls.has(key)) continue;
-          seenUrls.add(key);
-          uniqueResults.push({ ...result, matchedQuery: search.query, provider: search.provider });
+      const resultBuckets = searches.map((search) => (search.results || []).filter((result) => {
+        let key = String(result.url || "").trim();
+        try {
+          const parsed = new URL(key);
+          parsed.hash = "";
+          key = parsed.protocol + "//" + parsed.host + parsed.pathname.replace(/\/$/, "") + parsed.search;
+        } catch {}
+        if (!key || seenUrls.has(key)) return false;
+        seenUrls.add(key);
+        return true;
+      }).map((result) => ({ ...result, matchedQuery: search.query, provider: search.provider })));
+      const sourcesFound = resultBuckets.reduce((total, bucket) => total + bucket.length, 0);
+      const candidates = [];
+      for (let resultIndex = 0; resultIndex < 4 && candidates.length < targetCount; resultIndex += 1) {
+        for (const bucket of resultBuckets) {
+          if (bucket[resultIndex]) candidates.push(bucket[resultIndex]);
+          if (candidates.length >= targetCount) break;
         }
       }
-      const candidates = uniqueResults.slice(0, targetCount);
       const settled = await Promise.allSettled(candidates.map((result) => openWebPage(result.url, { signal })));
       if (signal?.aborted) {
         throw Object.assign(new Error("Web research was cancelled."), { name: "AbortError", status: 499 });
@@ -703,7 +707,7 @@ export function registerWebResearchTools(registry, { fetchImpl = globalThis.fetc
         question,
         searchQueries: queries,
         providers: [...new Set(searches.map((search) => search.provider))],
-        sourcesFound: uniqueResults.length,
+        sourcesFound,
         sourcesRead: pages.filter((page) => page.excerpt).length,
         sources: pages
       };
