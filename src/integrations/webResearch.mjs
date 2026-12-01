@@ -703,12 +703,16 @@ export function registerWebResearchTools(registry, { fetchImpl = globalThis.fetc
           readError: String(outcome.reason?.message || "Unable to read page.").slice(0, 140)
         };
       });
+      const sourcesRead = pages.filter((page) => page.excerpt).length;
       return {
         question,
         searchQueries: queries,
         providers: [...new Set(searches.map((search) => search.provider))],
+        requestedSources: targetCount,
         sourcesFound,
-        sourcesRead: pages.filter((page) => page.excerpt).length,
+        sourcesRead,
+        unreadableSources: pages.length - sourcesRead,
+        researchComplete: sourcesRead >= targetCount,
         sources: pages
       };
     }
