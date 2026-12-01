@@ -134,3 +134,12 @@ test("cancelActiveTurn aborts immediately but continuation waits for actual requ
   assert.equal(outcome, "unblocked");
   assert.equal(lifecycle.getSnapshot().unsettledTurnCount, 0);
 });
+
+
+test("stream completion requires Alfie explicit done event", async () => {
+  const { assertStreamCompleted } = await import("../public/chat-lifecycle.mjs");
+  const done = { type: "done", status: "completed", message: "Finished" };
+  assert.equal(assertStreamCompleted(done), done);
+  assert.throws(() => assertStreamCompleted(null), (error) => error.code === "STREAM_INCOMPLETE" && /response stream ended/.test(error.message));
+  assert.throws(() => assertStreamCompleted({ type: "meta" }, "approved-action follow-up"), (error) => error.code === "STREAM_INCOMPLETE" && /approved-action follow-up/.test(error.message));
+});
