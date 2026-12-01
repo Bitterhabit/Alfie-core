@@ -1,6 +1,6 @@
 // Alfie Service Worker — Static Shell Cache Only
 // Never caches or synthesizes authenticated /api/* responses.
-const CACHE_NAME = "alfie-core-v7";
+const CACHE_NAME = "alfie-core-v8";
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -12,7 +12,7 @@ const STATIC_ASSETS = [
   "/knowledge-graph.mjs?v=alfie-workspace-0.10.1",
   "/virtual-room.mjs?v=alfie-workspace-0.10.1",
   "/chat-lifecycle.mjs?v=alfie-workspace-0.10.1",
-  "/app.js?v=alfie-workspace-0.10.1",
+  "/app.js?v=alfie-workspace-0.10.2",
   "/manifest.webmanifest",
   "/icon.svg",
   "/vendor/react.production.min.js",
