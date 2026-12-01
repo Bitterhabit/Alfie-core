@@ -686,14 +686,14 @@ export class AgentLoop {
             }
           } catch (providerError) {
             if (controller.signal.aborted) throw providerError;
-            if (["PROVIDER_STREAM_INCOMPLETE", "PROVIDER_OUTPUT_LIMIT"].includes(providerError?.code)) {
+            if (streamedToClient || ["PROVIDER_STREAM_INCOMPLETE", "PROVIDER_OUTPUT_LIMIT"].includes(providerError?.code)) {
               this.dispatcher.resetTurn(turnId);
               return {
                 status: "stream_interrupted",
                 message: "The model response was interrupted before completion. Please try again.",
                 steps,
                 provider: "local",
-                code: providerError.code
+                code: providerError.code || "PROVIDER_STREAM_INTERRUPTED"
               };
             }
             selected = buildDeterministicProjectBrief({
