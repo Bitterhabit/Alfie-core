@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readStreamedProviderText } from "../src/agent/loop.mjs";
+import { AgentLoop, readStreamedProviderText } from "../src/agent/loop.mjs";
+import { ContextAssembler } from "../src/agent/contextAssembler.mjs";
+import { ToolRegistry } from "../src/tools/registry.mjs";
 
 test("OpenAI-compatible provider stream requires its explicit completion marker", async () => {
   const complete = new Response(
@@ -46,4 +48,37 @@ test("Ollama provider stream requires done=true and rejects output-limit complet
     ),
     (error) => error.code === "PROVIDER_OUTPUT_LIMIT"
   );
+});
+
+
+test("AgentLoop returns an interrupted turn when a provider stream drops after emitting partial text", async () => {
+  const registry = new ToolRegistry();
+  const partialChunks = [];
+  const dispatcher = {
+    permissionStore: { list: async () => [] },
+    resetTurn() {},
+    dispatch: async () => ({ status: "completed", result: {} })
+  };
+  const loop = new AgentLoop({
+    providerRegistry: {
+      openStream: async () => ({
+        endpoint: { provider: "openai-compatible", model: "test-model" },
+        response: new Response('data: {"choices":[{"delta":{"content":"Partial answer"}}]}\n\n', {
+          headers: { "content-type": "text/event-stream" }
+        })
+      })
+    },
+    providerConfig: { mode: "auto", endpoints: [] },
+    toolRegistry: registry,
+    dispatcher,
+    contextAssembler: new ContextAssembler()
+  });
+  const result = await loop.run({
+    userId: "stream-test-user",
+    messages: [{ role: "user", content: "Hello" }],
+    onDelta: (chunk) => partialChunks.push(chunk)
+  });
+  assert.equal(partialChunks.join(""), "Partial answer");
+  assert.equal(result.status, "stream_interrupted");
+  assert.equal(result.code, "PROVIDER_STREAM_INCOMPLETE");
 });
