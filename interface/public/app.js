@@ -4957,11 +4957,6 @@ async function continueChatAfterApproval({ conversationId, actionId = "", toolId
     } else if (finalEvent?.type !== "done") {
       throw new Error("The approved-action follow-up stream ended before Alfie confirmed completion.");
     }
-    if (typeof window.AlfieChatLifecycle?.assertStreamCompleted === "function") {
-      window.AlfieChatLifecycle.assertStreamCompleted(finalEvent, "approved-action follow-up");
-    } else if (finalEvent?.type !== "done") {
-      throw new Error("The approved-action follow-up stream ended before Alfie confirmed completion.");
-    }
     if (thinking) {
       thinking.stop();
       thinking.element.remove();
