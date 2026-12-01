@@ -4952,6 +4952,8 @@ async function continueChatAfterApproval({ conversationId, actionId = "", toolId
         if (event.type === "done") finalEvent = event;
       } catch {}
     }
+    window.AlfieChatLifecycle.assertStreamCompleted(finalEvent, "approved-action follow-up");
+    window.AlfieChatLifecycle.assertStreamCompleted(finalEvent, "chat response");
     if (thinking) {
       thinking.stop();
       thinking.element.remove();
@@ -5038,7 +5040,10 @@ async function continueChatAfterApproval({ conversationId, actionId = "", toolId
       }
       turnOutcome = "failed";
       const fallbackResult = formatApprovedToolResultForContinuation(toolId, approvalResult?.result);
-      const fallbackText = `The approved action (${toolId || "tool"}) finished, though Alfie could not generate a follow-up summary (${error.message}).\n\n${fallbackResult}`;
+      const partialText = assistantText.trim();
+      const fallbackText = partialText
+        ? `${partialText}\n\n*The follow-up was interrupted before Alfie confirmed completion.*\n\n**Approved action result:**\n\n${fallbackResult}`
+        : `The approved action (${toolId || "tool"}) finished, though Alfie could not generate a follow-up summary (${error.message}).\n\n${fallbackResult}`;
       if (assistantBody) {
         renderMarkdown(assistantBody, fallbackText);
         assistantBody.dataset.rawContent = fallbackText.trim();
@@ -6166,10 +6171,17 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
       assistantBody.querySelector(".streaming-cursor")?.remove();
       const rawMsg = String(error?.message || "Connection interrupted.");
       const isConnDrop = /network|fetch|abort|connection|stream|closed|chunk/i.test(rawMsg);
-      const errText = isConnDrop
-        ? `The connection was interrupted while building that response (${rawMsg}). Tip: for large website or multi-file builds, open **Options** (☰) and enable **Run in background** so Alfie finishes cleanly even if the browser sleeps.`
-        : "I couldn't complete that response. " + rawMsg;
+      const partialText = assistantText.trim();
+      const errText = partialText
+        ? `${partialText}\n\n*This response was interrupted before Alfie confirmed completion. Please ask me to continue.*`
+        : (isConnDrop
+          ? `The connection was interrupted while building that response (${rawMsg}). Tip: for large website or multi-file builds, open **Options** (☰) and enable **Run in background** so Alfie finishes cleanly even if the browser sleeps.`
+          : "I couldn't complete that response. " + rawMsg);
       renderMarkdown(assistantBody, errText);
+      if (partialText) {
+        const interruptedConversationId = activeConversationIdForTurn || state.activeConversationId || conversationId;
+        if (interruptedConversationId) await persistMessage("assistant", errText, interruptedConversationId).catch(() => null);
+      }
       assistantBody.dataset.rawContent = errText.trim();
       const messageArticle = assistantBody.closest(".message");
       if (messageArticle) {
