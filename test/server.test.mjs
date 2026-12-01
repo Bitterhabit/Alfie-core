@@ -188,6 +188,40 @@ test("streaming chat returns newline-delimited meta, delta and done events", asy
   });
 });
 
+test("streaming chat emits an error and never a done event when the provider stream is incomplete", async () => {
+  const token = "service-token-".repeat(3);
+  const { ProviderRegistry } = await import("../src/providers/registry.mjs");
+  const { createPetrioIdentityAuth } = await import("../src/auth/petrioIdentity.mjs");
+  const identityAuth = createPetrioIdentityAuth({ secret: "identity-secret-".repeat(3) });
+  const registry = new ProviderRegistry({
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: "stream-model" }] }) };
+      }
+      return new Response(
+        'data: {"choices":[{"delta":{"content":"A partial answer"}}]}\n\n',
+        { status: 200, headers: { "content-type": "text/event-stream" } }
+      );
+    }
+  });
+  const providerConfig = {
+    mode: "auto",
+    endpoints: [{ id: "stream", model: "stream-model", baseUrl: "http://stream-model/v1" }]
+  };
+  await withServer({ serviceToken: token, identityAuth, providerConfig, providerRegistry: registry }, async (base) => {
+    const response = await fetch(base + "/v1/chat/stream", {
+      method: "POST",
+      headers: { authorization: "Bearer " + token, ...identityAuth.sign("user-1", { method: "POST", path: "/v1/chat/stream" }), "content-type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "user", content: "Hello" }] })
+    });
+    assert.equal(response.status, 200);
+    const events = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+    assert.ok(events.some((event) => event.type === "delta" && /partial answer/.test(event.content)));
+    assert.ok(events.some((event) => event.type === "error" && event.code === "PROVIDER_STREAM_INCOMPLETE"));
+    assert.equal(events.some((event) => event.type === "done"), false);
+  });
+});
+
 test("user-scoped Core routes require a signed Petrio identity assertion", async () => {
   const token = "service-token-".repeat(3);
   const { createPetrioIdentityAuth } = await import("../src/auth/petrioIdentity.mjs");
