@@ -485,4 +485,5 @@ test("web.research searches multiple angles and reads up to eight deduplicated s
   assert.equal(result.sourcesRead, 8);
   assert.ok(result.sources[0].excerpt.length > 220);
   assert.ok(result.sources.every((source) => source.matchedQuery));
+  assert.equal(new Set(result.sources.map((source) => source.matchedQuery)).size, 3);
 });
