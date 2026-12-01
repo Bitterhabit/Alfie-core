@@ -35,7 +35,7 @@ export class ToolRegistry {
   register({
     id, name, description, scope, risk = "read", trust, network, externalAction,
     implementationVersion = "1", untrustedOutput = false, approvalPreview = null, approvalGuard = null,
-    dryRun = null, verifyResult = null, tags = [],
+    dryRun = null, verifyResult = null, maxOutputChars = null, tags = [],
     inputSchema = { type: "object", properties: {}, additionalProperties: false },
     handler
   }) {
@@ -78,6 +78,7 @@ export class ToolRegistry {
       tags: Object.freeze(Array.isArray(tags) ? tags.map(String).slice(0, 20) : []),
       requiresApproval: risk === "write" || externalAction || (network && risk === "draft"),
       approvalWhenUntrusted: network,
+      ...(Number.isSafeInteger(maxOutputChars) ? { maxOutputChars: Math.max(2000, Math.min(12000, maxOutputChars)) } : {}),
       inputSchema: schema,
       handler
     });
