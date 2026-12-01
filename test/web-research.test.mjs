@@ -490,3 +490,44 @@ test("web.research searches multiple angles and reads up to eight deduplicated s
   assert.ok(result.sources.every((source) => source.matchedQuery));
   assert.equal(new Set(result.sources.map((source) => source.matchedQuery)).size, 3);
 });
+
+
+test("web.research reports partial search-angle failures instead of marking incomplete coverage complete", async () => {
+  const searchQueries = [];
+  const registry = new ToolRegistry();
+  registerWebResearchTools(registry, {
+    env: { ALFIE_BRAVE_SEARCH_API_KEY: "research-test-key" },
+    lookupImpl: publicLookup,
+    fetchImpl: async (url) => {
+      const parsed = new URL(String(url));
+      const query = parsed.searchParams.get("q") || "";
+      searchQueries.push(query);
+      if (query.includes("limitations")) {
+        return new Response("temporarily unavailable", { status: 503 });
+      }
+      const offset = searchQueries.length * 4;
+      return new Response(JSON.stringify({ web: { results: Array.from({ length: 4 }, (_, i) => ({
+        title: "Research source " + (offset + i),
+        url: "https://example.com/partial-research-" + (offset + i),
+        description: "Evidence summary"
+      })) } }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    requestImpl: async () => new Response(
+      "<html><body><p>" + "Evidence and findings. ".repeat(50) + "</p></body></html>",
+      { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }
+    )
+  });
+  const result = await registry.tools.get("web.research").handler({
+    question: "meditation approaches for stress reduction",
+    angles: ["systematic reviews and meta-analysis", "limitations and comparative outcomes"],
+    sources: 8
+  });
+  assert.equal(searchQueries.length, 3);
+  assert.equal(result.searchQueriesSucceeded, 2);
+  assert.equal(result.searchQueriesFailed, 1);
+  assert.equal(result.failedSearchQueries.length, 1);
+  assert.match(result.failedSearchQueries[0].query, /limitations/);
+  assert.equal(result.searchCoverageComplete, false);
+  assert.equal(result.sourcesRead, 8);
+  assert.equal(result.researchComplete, false);
+});
