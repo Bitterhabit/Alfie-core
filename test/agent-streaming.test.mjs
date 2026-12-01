@@ -82,3 +82,39 @@ test("AgentLoop returns an interrupted turn when a provider stream drops after e
   assert.equal(result.status, "stream_interrupted");
   assert.equal(result.code, "PROVIDER_STREAM_INCOMPLETE");
 });
+
+
+test("AgentLoop treats a provider socket reset after partial output as an interrupted turn", async () => {
+  const partialChunks = [];
+  const dispatcher = {
+    permissionStore: { list: async () => [] },
+    resetTurn() {},
+    dispatch: async () => ({ status: "completed", result: {} })
+  };
+  const body = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"Partial before socket reset"}}]}\n\n'));
+      controller.error(new TypeError("socket reset"));
+    }
+  });
+  const loop = new AgentLoop({
+    providerRegistry: {
+      openStream: async () => ({
+        endpoint: { provider: "openai-compatible", model: "test-model" },
+        response: new Response(body, { headers: { "content-type": "text/event-stream" } })
+      })
+    },
+    providerConfig: { mode: "auto", endpoints: [] },
+    toolRegistry: new ToolRegistry(),
+    dispatcher,
+    contextAssembler: new ContextAssembler()
+  });
+  const result = await loop.run({
+    userId: "stream-reset-user",
+    messages: [{ role: "user", content: "Hello" }],
+    onDelta: (chunk) => partialChunks.push(chunk)
+  });
+  assert.equal(partialChunks.join(""), "Partial before socket reset");
+  assert.equal(result.status, "stream_interrupted");
+  assert.equal(result.code, "PROVIDER_STREAM_INTERRUPTED");
+});
