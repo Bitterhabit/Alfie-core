@@ -4958,9 +4958,9 @@ async function continueChatAfterApproval({ conversationId, actionId = "", toolId
       throw new Error("The approved-action follow-up stream ended before Alfie confirmed completion.");
     }
     if (typeof window.AlfieChatLifecycle?.assertStreamCompleted === "function") {
-      window.AlfieChatLifecycle.assertStreamCompleted(finalEvent, "chat response");
+      window.AlfieChatLifecycle.assertStreamCompleted(finalEvent, "approved-action follow-up");
     } else if (finalEvent?.type !== "done") {
-      throw new Error("The chat response stream ended before Alfie confirmed completion.");
+      throw new Error("The approved-action follow-up stream ended before Alfie confirmed completion.");
     }
     if (thinking) {
       thinking.stop();
@@ -6039,6 +6039,11 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
       } catch (parseErr) {
         if (parseErr instanceof Error && !/JSON/i.test(parseErr.message)) throw parseErr;
       }
+    }
+    if (typeof window.AlfieChatLifecycle?.assertStreamCompleted === "function") {
+      window.AlfieChatLifecycle.assertStreamCompleted(finalEvent, "chat response");
+    } else if (finalEvent?.type !== "done") {
+      throw new Error("The chat response stream ended before Alfie confirmed completion.");
     }
     if (thinking) {
       thinking.stop();
