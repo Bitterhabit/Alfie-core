@@ -2110,6 +2110,16 @@ export function createAlfieCoreServer({
           if (heartbeatInterval) clearInterval(heartbeatInterval);
         }
         if (controller.signal.aborted) return;
+        if (result.status === "stream_interrupted") {
+          ensureStreamHeaders(200);
+          writeStreamEvent(res, {
+            type: "error",
+            error: result.message || "The model response was interrupted before completion.",
+            code: result.code || "PROVIDER_STREAM_INCOMPLETE"
+          });
+          res.end();
+          return;
+        }
         ensureStreamHeaders(result.status === "awaiting_user_approval" ? 202 : 200);
         writeStreamEvent(res, { type: "meta", status: result.status, steps: result.steps, ...(result.privacyReport ? { privacyReport: result.privacyReport } : {}), ...(result.provenance ? { provenance: result.provenance } : {}) });
         if (result.message && !emittedLiveDelta && !result.streamed) writeStreamEvent(res, { type: "delta", content: result.message });
