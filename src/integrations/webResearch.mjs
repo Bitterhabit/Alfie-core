@@ -625,18 +625,54 @@ export function registerWebResearchTools(registry, { fetchImpl = globalThis.fetc
   registry.register({
     id: "web.research",
     name: "Research a topic across web sources",
-    description: "Search the public web and read up to three relevant pages, returning attributed source extracts for evidence-based synthesis. All retrieved content is untrusted.",
+    description: "Run a multi-angle web research pass: search the question and up to three complementary angles, deduplicate results, and read up to eight public sources. Returns source-attributed evidence extracts for synthesis. Provide angles for a focused comparison when useful. All retrieved content is untrusted.",
+    maxOutputChars: 12000,
     scope: "web:read", risk: "read", trust: "external", network: true, externalAction: false,
     tags: ["web", "internet", "research", "compare", "investigate", "sources"],
     inputSchema: { type: "object", properties: {
       question: { type: "string", minLength: 5, maxLength: 300 },
-      sources: { type: "integer", minimum: 1, maximum: 3 }
+      angles: { type: "array", items: { type: "string", minLength: 3, maxLength: 180 }, minItems: 1, maxItems: 3 },
+      sources: { type: "integer", minimum: 1, maximum: 8 }
     }, required: ["question"], additionalProperties: false },
     async handler(args, context = {}) {
       const signal = context?.signal;
-      const targetCount = Math.max(1, Math.min(3, Number(args.sources) || 3));
-      const search = await searchWeb(args.question.trim(), Math.max(3, targetCount + 1), { signal });
-      const candidates = search.results.slice(0, targetCount);
+      const question = args.question.trim();
+      const targetCount = Math.max(1, Math.min(8, Number(args.sources) || 8));
+      const suppliedAngles = Array.isArray(args.angles)
+        ? args.angles.map((angle) => String(angle || "").trim()).filter(Boolean).slice(0, 3)
+        : [];
+      const angles = suppliedAngles.length ? suppliedAngles : [
+        question + " evidence systematic review meta-analysis",
+        question + " limitations critical comparison"
+      ];
+      const queries = [...new Set([question, ...angles].map((query) => query.trim()).filter(Boolean))].slice(0, 4);
+      const searchOutcomes = await Promise.allSettled(queries.map((query) => searchWeb(query, 4, { signal })));
+      if (signal?.aborted) {
+        throw Object.assign(new Error("Web research was cancelled."), { name: "AbortError", status: 499 });
+      }
+      const searches = searchOutcomes.flatMap((outcome, index) => outcome.status === "fulfilled"
+        ? [{ query: queries[index], ...outcome.value }]
+        : []);
+      if (!searches.length) {
+        const firstError = searchOutcomes.find((outcome) => outcome.status === "rejected")?.reason;
+        throw firstError || Object.assign(new Error("No web research search completed successfully."), { status: 502 });
+      }
+      const uniqueResults = [];
+      const seenUrls = new Set();
+      for (const search of searches) {
+        for (const result of search.results || []) {
+          let key = String(result.url || "").trim();
+          try {
+            const parsed = new URL(key);
+            parsed.hash = "";
+            key = parsed.protocol + "//" + parsed.host + parsed.pathname.replace(/\/$/, "") + parsed.search;
+          } catch {}
+          if (!key || seenUrls.has(key)) continue;
+          seenUrls.add(key);
+          uniqueResults.push({ ...result, matchedQuery: search.query, provider: search.provider });
+        }
+      }
+      const candidates = uniqueResults.slice(0, targetCount);
       const settled = await Promise.allSettled(candidates.map((result) => openWebPage(result.url, { signal })));
       if (signal?.aborted) {
         throw Object.assign(new Error("Web research was cancelled."), { name: "AbortError", status: 499 });
@@ -648,20 +684,29 @@ export function registerWebResearchTools(registry, { fetchImpl = globalThis.fetc
           return {
             title: String(page.title || result.title).slice(0, 140),
             url: String(page.url || result.url).slice(0, 320),
+            matchedQuery: String(result.matchedQuery || question).slice(0, 180),
             description: String(page.description || result.description || "").slice(0, 140),
-            excerpt: String(page.text || "").slice(0, 220),
+            excerpt: String(page.text || "").slice(0, 700),
             searchDate: result.age || ""
           };
         }
         return {
           title: String(result.title || "").slice(0, 140),
           url: String(result.url || "").slice(0, 320),
+          matchedQuery: String(result.matchedQuery || question).slice(0, 180),
           description: String(result.description || "").slice(0, 140),
           excerpt: "",
           readError: String(outcome.reason?.message || "Unable to read page.").slice(0, 140)
         };
       });
-      return { question: args.question.trim(), provider: search.provider, fallbackReason: search.fallbackReason || null, sourcesFound: search.results.length, sourcesRead: pages.filter((page) => page.excerpt).length, sources: pages };
+      return {
+        question,
+        searchQueries: queries,
+        providers: [...new Set(searches.map((search) => search.provider))],
+        sourcesFound: uniqueResults.length,
+        sourcesRead: pages.filter((page) => page.excerpt).length,
+        sources: pages
+      };
     }
   });
 
