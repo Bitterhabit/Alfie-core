@@ -105,7 +105,7 @@ export function parseModelAction(content, { allowPlainTextFinal = false } = {}) 
   }
 }
 
-async function readStreamedProviderText(endpoint, response, { onDelta, signal } = {}) {
+export async function readStreamedProviderText(endpoint, response, { onDelta, signal } = {}) {
   const contentType = String(response?.headers?.get?.("content-type") || "").toLowerCase();
   const reader = response?.body?.getReader?.();
   if (!reader || (contentType.includes("application/json") && !contentType.includes("ndjson") && endpoint.provider !== "ollama")) {
@@ -123,6 +123,7 @@ async function readStreamedProviderText(endpoint, response, { onDelta, signal } 
   let pendingLeading = "";
   let mode = "detecting"; // "detecting" | "plain" | "json"
   let usageRaw = {};
+  let completionMarkerSeen = false;
 
   const emitChunk = (chunk) => {
     if (!chunk) return;
@@ -153,13 +154,28 @@ async function readStreamedProviderText(endpoint, response, { onDelta, signal } 
     const line = rawLine.trim();
     if (!line) return;
     const data = endpoint.provider === "ollama" ? line : (line.startsWith("data:") ? line.slice(5).trim() : line);
-    if (!data || data === "[DONE]") return;
+    if (!data) return;
+    if (data === "[DONE]") {
+      completionMarkerSeen = true;
+      return;
+    }
     let payload;
     try { payload = JSON.parse(data); } catch { return; }
     if (payload.error) throw new Error(String(payload.error?.message || payload.error));
     if (payload.usage) usageRaw.usage = payload.usage;
     if (payload.eval_count !== undefined) usageRaw.eval_count = payload.eval_count;
     if (payload.prompt_eval_count !== undefined) usageRaw.prompt_eval_count = payload.prompt_eval_count;
+    if (endpoint.provider === "ollama" && payload.done === true) {
+      completionMarkerSeen = true;
+    }
+    const choices = Array.isArray(payload.choices) ? payload.choices : [];
+    const finishReason = choices.find((choice) => choice?.finish_reason !== undefined && choice?.finish_reason !== null)?.finish_reason;
+    if (finishReason !== undefined) {
+      if (finishReason === "length") {
+        throw Object.assign(new Error("The model reached its output limit before completing the response."), { code: "PROVIDER_OUTPUT_LIMIT" });
+      }
+      completionMarkerSeen = true;
+    }
     const delta = endpoint.provider === "ollama"
       ? payload?.message?.content
       : payload?.choices?.[0]?.delta?.content;
@@ -181,6 +197,9 @@ async function readStreamedProviderText(endpoint, response, { onDelta, signal } 
     if (done) break;
   }
   if (buffer.trim()) handleLine(buffer);
+  if (!completionMarkerSeen) {
+    throw Object.assign(new Error("The model stream ended before its completion marker was received."), { code: "PROVIDER_STREAM_INCOMPLETE" });
+  }
   if (mode === "detecting" && pendingLeading && typeof onDelta === "function") {
     const trimmedStart = pendingLeading.trimStart();
     if (!trimmedStart.startsWith("{") && !trimmedStart.startsWith("```json")) {
