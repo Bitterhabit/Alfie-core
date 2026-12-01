@@ -31,7 +31,7 @@ The production agent harness is implemented in Node.js:
 - **Draft/commit:** `read` tools can run immediately when authorised; local `draft` tools can prepare drafts; `write` and external-side-effect tools create persistent pending actions. Read-only external retrieval can run automatically when the turn is trusted, but its output is wrapped as untrusted data; if untrusted content is already in the turn, network tools are held for approval. Only an explicit dashboard approval commits the exact stored action. Reject is supported and direct execution is disabled.
 - **Untrusted content:** results from external tools are wrapped in `<untrusted_data>` envelopes before they enter conversation history. External side effects always require approval; untrusted context also blocks draft/write and external-network auto-execution.
 - **Validation and deduplication:** Ajv validates registered JSON Schemas, including ISO date formats. Validation errors are returned to the model as structured observations. Identical consecutive tool calls are blocked.
-- **Hard budgets:** at most four model steps per request, a 30-second turn deadline, and a 2,000-character cap for individual strings and total structured tool output.
+- **Hard budgets:** at most four model steps per request, a 30-minute foreground turn deadline, and a 2,000-character default cap for tool output (with a separately bounded 12,000-character evidence budget for `web.research`).
 - **Dynamic context:** a `ContextAssembler` adds local system time/day, allowlisted compact dashboard state, only relevant user-authorised tool schemas, and the last eight conversation turns.
 
 The Petrio adapter currently registers read-only Calendar and Journal tools (including selected Journal entry reads) when its private service connection is configured. Alfie Core also registers scoped memory search/read tools and approval-gated memory update/forget tools. Mail tools and Calendar/Journal write tools are not yet registered; they must declare trust, risk, strict schemas and output provenance before being enabled. Automatic memory capture remains disabled.
@@ -108,7 +108,7 @@ Alfie Core includes three registered, read-only web tools:
 
 - `web.search` searches public web results and returns titles, URLs, snippets and source dates.
 - `web.open` retrieves readable public HTTPS pages and extracts bounded text.
-- `web.research` searches a question and reads up to three relevant pages for source-attributed synthesis.
+- `web.research` searches the question and up to three complementary angles, deduplicates results, and reads up to eight relevant public pages with source-attributed evidence extracts for synthesis.
 
 To enable search, provide a Brave Search API key as `ALFIE_BRAVE_SEARCH_API_KEY` in the private Core environment. The first-run installer prompts for this key; it is optional, and leaving it blank leaves web search unconfigured. The key is sent only from the Core server to Brave Search and is never returned to the browser. Do not commit it to Git.
 
