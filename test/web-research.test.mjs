@@ -450,3 +450,39 @@ test("web.weather surfaces saved-profile read failures instead of silently prete
     /Workflow profile store unavailable/
   );
 });
+
+
+test("web.research searches multiple angles and reads up to eight deduplicated sources with useful excerpts", async () => {
+  const searchQueries = [];
+  const pageReads = [];
+  const registry = new ToolRegistry();
+  registerWebResearchTools(registry, {
+    env: { ALFIE_BRAVE_SEARCH_API_KEY: "research-test-key" },
+    lookupImpl: publicLookup,
+    fetchImpl: async (url) => {
+      const parsed = new URL(String(url));
+      const query = parsed.searchParams.get("q") || "";
+      searchQueries.push(query);
+      const offset = searchQueries.length * 4;
+      return new Response(JSON.stringify({ web: { results: Array.from({ length: 4 }, (_, i) => ({
+        title: "Research source " + (offset + i),
+        url: "https://example.com/research-" + (offset + i),
+        description: "Evidence summary",
+        age: "recent"
+      })) } }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+    requestImpl: async (url) => {
+      pageReads.push(String(url));
+      return new Response("<html><head><title>Evidence page</title></head><body><p>" + "Evidence and findings. ".repeat(60) + "</p></body></html>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+  });
+  const tool = registry.tools.get("web.research");
+  assert.equal(tool.maxOutputChars, 12000);
+  const result = await tool.handler({ question: "meditation approaches for stress reduction", angles: ["systematic reviews and meta-analysis", "limitations and comparative outcomes"], sources: 8 });
+  assert.equal(searchQueries.length, 3);
+  assert.equal(pageReads.length, 8);
+  assert.equal(result.sources.length, 8);
+  assert.equal(result.sourcesRead, 8);
+  assert.ok(result.sources[0].excerpt.length > 220);
+  assert.ok(result.sources.every((source) => source.matchedQuery));
+});
