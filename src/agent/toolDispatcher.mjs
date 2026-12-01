@@ -219,8 +219,10 @@ export class ToolDispatcher {
     }
 
     const result = await this.executeWithMiddleware(tool, args, { userId, toolId, turnId, projectId }, signal);
-    const bounded = capOutput(result, this.maxOutputChars);
-    return { status: "completed", toolId, result: tool.trust === "external" || tool.untrustedOutput ? wrapUntrustedData(bounded, { maxChars: this.maxOutputChars }) : bounded };
+    const requestedOutputLimit = Number.isSafeInteger(tool.maxOutputChars) ? tool.maxOutputChars : this.maxOutputChars;
+    const outputLimit = Math.min(12000, Math.max(this.maxOutputChars, requestedOutputLimit));
+    const bounded = capOutput(result, outputLimit);
+    return { status: "completed", toolId, result: tool.trust === "external" || tool.untrustedOutput ? wrapUntrustedData(bounded, { maxChars: outputLimit }) : bounded };
   }
 
   async approve(userId, actionId, { signal } = {}) {
