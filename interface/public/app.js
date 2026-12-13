@@ -6226,7 +6226,6 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
         assistantBody.dataset.rawContent = partialText;
         if (interruptedConversationId) {
           await persistMessage("assistant", errText, interruptedConversationId).catch(() => null);
-          appendContinueResponseControl(assistantBody.closest(".message"), interruptedConversationId);
         }
       } else {
         assistantBody.dataset.rawContent = errText.trim();
@@ -6235,6 +6234,7 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
       if (messageArticle) {
         messageArticle.querySelector(".message-actions")?.remove();
         messageArticle.appendChild(createReactionControls({ role: "assistant", content: errText }));
+      if (partialText) appendContinueResponseControl(messageArticle, activeConversationIdForTurn || state.activeConversationId || conversationId);
       }
     }
     loadConversations().catch(() => {});
