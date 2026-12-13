@@ -143,3 +143,17 @@ test("stream completion requires Alfie explicit done event", async () => {
   assert.throws(() => assertStreamCompleted(null), (error) => error.code === "STREAM_INCOMPLETE" && /response stream ended/.test(error.message));
   assert.throws(() => assertStreamCompleted({ type: "meta" }, "approved-action follow-up"), (error) => error.code === "STREAM_INCOMPLETE" && /approved-action follow-up/.test(error.message));
 });
+test("interrupted response content survives persistence and is recognised after reload", async () => {
+  const { formatInterruptedResponseContent, parseInterruptedResponseContent } = await import("../public/chat-lifecycle.mjs");
+  const partial = "The first part of the answer is here."; const saved = formatInterruptedResponseContent(partial);
+  assert.equal(parseInterruptedResponseContent(saved).interrupted, true);
+  assert.equal(parseInterruptedResponseContent(saved).partialText, partial);
+  assert.equal(parseInterruptedResponseContent(partial).interrupted, false);
+});
+test("continuation prompt avoids repeating partial text or replaying completed actions", async () => {
+  const { buildInterruptedResponseContinuationPrompt } = await import("../public/chat-lifecycle.mjs");
+  const prompt = buildInterruptedResponseContinuationPrompt();
+  assert.match(prompt, /do not repeat or paraphrase/i);
+  assert.match(prompt, /Do not rerun tools or actions/i);
+  assert.match(prompt, /request approval/i);
+});

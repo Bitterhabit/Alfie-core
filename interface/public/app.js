@@ -5290,6 +5290,29 @@ function createChatApprovalCard(card, { conversationId = state.activeConversatio
   return approval;
 }
 
+function appendContinueResponseControl(messageArticle, conversationId) {
+  const actions = messageArticle?.querySelector(".message-actions");
+  if (!actions || actions.querySelector(".continue-response-btn")) return;
+  const button = document.createElement("button");
+  button.type = "button"; button.className = "reaction-btn continue-response-btn";
+  button.setAttribute("aria-label", "Continue interrupted response");
+  button.title = "Continue the answer from where it stopped";
+  button.innerHTML = '<span aria-hidden="true">↻</span><span class="reaction-label">Continue response</span>';
+  button.addEventListener("click", async (event) => {
+    event.preventDefault(); event.stopPropagation();
+    if (state.sending) { toast("Wait for the current response to finish first."); return; }
+    button.disabled = true;
+    try {
+      const targetConversationId = conversationId || state.activeConversationId;
+      if (targetConversationId) await loadConversation(targetConversationId);
+      setView("chat");
+      const prompt = window.AlfieChatLifecycle?.buildInterruptedResponseContinuationPrompt?.() || "Continue the previous answer from exactly where it stopped. Do not repeat text already shown or rerun completed actions.";
+      await sendMessage(prompt, { forceForeground: true });
+    } catch (error) { toast(error?.message || "Could not continue the interrupted response."); }
+    finally { if (button.isConnected) button.disabled = false; }
+  });
+  actions.appendChild(button);
+}
 function appendMessageElement(message) {
   const article = document.createElement("article");
   article.className = "message " + (message.role === "user" ? "user" : "assistant");
@@ -5309,15 +5332,18 @@ function appendMessageElement(message) {
 
   const body = document.createElement("div");
   body.className = "message-body";
+  const interruptedContent = message.role === "assistant" ? window.AlfieChatLifecycle?.parseInterruptedResponseContent?.(message.content || "") : null;
   renderMarkdown(body, message.content || "");
   if (message.role === "assistant" && message.content) {
-    body.dataset.rawContent = String(message.content).trim();
+    body.dataset.rawContent = String(interruptedContent?.interrupted ? interruptedContent.partialText : message.content).trim();
+    if (interruptedContent?.interrupted) body.dataset.interruptionCode = "STREAM_INTERRUPTED";
   }
   article.append(header, body);
 
   if (message.role === "assistant") {
     const actions = createReactionControls(message);
     article.appendChild(actions);
+    if (interruptedContent?.interrupted) appendContinueResponseControl(article, state.activeConversationId);
     if (message.actionCard) {
       article.insertBefore(createChatApprovalCard(message.actionCard, { conversationId: state.activeConversationId }), actions);
     }
@@ -5999,7 +6025,11 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
           }
           updateScrollToBottomIndicator();
         }
-        if (event.type === "error") throw new Error(event.error || "Alfie could not complete the response.");
+        if (event.type === "error") {
+          const streamError = new Error(event.error || "Alfie could not complete the response.");
+          streamError.code = event.code || null;
+          throw streamError;
+        }
         if (event.type === "done") finalEvent = event;
       }
       if (done) break;
@@ -6029,7 +6059,11 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
           renderMarkdown(assistantBody, assistantText);
           updateScrollToBottomIndicator();
         }
-        if (event.type === "error") throw new Error(event.error || "Alfie could not complete the response.");
+        if (event.type === "error") {
+          const streamError = new Error(event.error || "Alfie could not complete the response.");
+          streamError.code = event.code || null;
+          throw streamError;
+        }
         if (event.type === "done") finalEvent = event;
       } catch (parseErr) {
         if (parseErr instanceof Error && !/JSON/i.test(parseErr.message)) throw parseErr;
@@ -6181,16 +6215,22 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
       const isConnDrop = /network|fetch|abort|connection|stream|closed|chunk/i.test(rawMsg);
       const partialText = assistantText.trim();
       const errText = partialText
-        ? `${partialText}\n\n*This response was interrupted before Alfie confirmed completion. Please ask me to continue.*`
+        ? (window.AlfieChatLifecycle?.formatInterruptedResponseContent?.(partialText) || partialText + "\n\n*Response interrupted before completion.*")
         : (isConnDrop
-          ? `The connection was interrupted while building that response (${rawMsg}). Tip: for large website or multi-file builds, open **Options** (☰) and enable **Run in background** so Alfie finishes cleanly even if the browser sleeps.`
-          : "I couldn't complete that response. " + rawMsg);
+          ? "The connection was interrupted while building that response (" + rawMsg + "). Tip: for large website or multi-file builds, open **Options** (☰) and enable **Run in background** so Alfie finishes cleanly even if the browser sleeps."
+          : "Unable to complete that response. " + rawMsg);
       renderMarkdown(assistantBody, errText);
       if (partialText) {
         const interruptedConversationId = activeConversationIdForTurn || state.activeConversationId || conversationId;
-        if (interruptedConversationId) await persistMessage("assistant", errText, interruptedConversationId).catch(() => null);
+        assistantBody.dataset.interruptionCode = error?.code || "STREAM_INTERRUPTED";
+        assistantBody.dataset.rawContent = partialText;
+        if (interruptedConversationId) {
+          await persistMessage("assistant", errText, interruptedConversationId).catch(() => null);
+          appendContinueResponseControl(assistantBody.closest(".message"), interruptedConversationId);
+        }
+      } else {
+        assistantBody.dataset.rawContent = errText.trim();
       }
-      assistantBody.dataset.rawContent = errText.trim();
       const messageArticle = assistantBody.closest(".message");
       if (messageArticle) {
         messageArticle.querySelector(".message-actions")?.remove();

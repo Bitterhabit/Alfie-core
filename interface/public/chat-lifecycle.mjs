@@ -7,6 +7,20 @@
  * and serialized post-approval continuation handoff.
  */
 
+const INTERRUPTED_RESPONSE_MARKER = "\n\n*Response interrupted before completion.*";
+export function formatInterruptedResponseContent(partialText) {
+  const partial = String(partialText || "").trim();
+  return partial ? partial + INTERRUPTED_RESPONSE_MARKER : "";
+}
+export function parseInterruptedResponseContent(content) {
+  const text = String(content || "");
+  if (!text.endsWith(INTERRUPTED_RESPONSE_MARKER)) return { interrupted: false, partialText: text };
+  return { interrupted: true, partialText: text.slice(0, -INTERRUPTED_RESPONSE_MARKER.length).trimEnd() };
+}
+export function buildInterruptedResponseContinuationPrompt() {
+  return "Continue the previous answer from the exact point where it stopped. Treat the assistant message immediately before this request as partial output already shown to me: do not repeat or paraphrase it. Complete the remaining parts of my original request, preserve its structure, and include any outstanding citations. Do not rerun tools or actions that have already completed; if further tool use is genuinely required, request approval as usual.";
+}
+
 export function assertStreamCompleted(finalEvent, label = "response") {
   if (finalEvent?.type !== "done") {
     const error = new Error(`The ${label} stream ended before Alfie confirmed completion.`);
@@ -268,6 +282,9 @@ if (typeof globalThis !== "undefined") {
   globalThis.AlfieChatLifecycle = Object.freeze({
     CHAT_LIFECYCLE_PHASES,
     createChatTurnLifecycle,
-    assertStreamCompleted
+    assertStreamCompleted,
+    formatInterruptedResponseContent,
+    parseInterruptedResponseContent,
+    buildInterruptedResponseContinuationPrompt
   });
 }
