@@ -55,7 +55,7 @@ test("Ollama reports done_reason length as an output-limit interruption", async 
   await assert.rejects(
     () => readStreamedProviderText(
       { provider: "ollama" },
-      new Response('{"message":{"content":"Partial"},"done":true,"done_reason":"length"}\\n', {
+      new Response('{"message":{"content":"Partial"},"done":true,"done_reason":"length"}\n', {
         headers: { "content-type": "application/x-ndjson" }
       })
     ),
