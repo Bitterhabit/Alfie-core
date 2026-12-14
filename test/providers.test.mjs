@@ -123,7 +123,7 @@ test("non-streaming provider output-limit finishes are reported as incomplete", 
   const endpoint = normaliseEndpoint({ baseUrl: "http://model/v1", model: "m" });
   await assert.rejects(
     () => registry.chat(endpoint, [{ role: "user", content: "Write a long report" }]),
-    (error) => error.code === "PROVIDER_OUTPUT_LIMIT"
+    (error) => error.code === "PROVIDER_OUTPUT_LIMIT" && error.partialContent === "Partial"
   );
 });
 
