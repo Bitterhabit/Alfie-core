@@ -170,9 +170,12 @@ test("ordinary chat tasks persist, complete after submission, and deduplicate re
   const providerRegistry = new ProviderRegistry({
     fetchImpl: async (_url, options) => options.method === "GET"
       ? { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: "test-model" }] }) }
-      : { ok: true, status: 200, json: async () => ({
-          choices: [{ message: { content: JSON.stringify({ type: "final", message: "A durable answer saved after the request returns." }) } }]
-        }) }
+      : new Response([
+          'data: {"choices":[{"delta":{"content":"A durable answer saved after the request returns."}}]}',
+          'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}',
+          "data: [DONE]",
+          ""
+        ].join("\\n\\n"), { status: 200, headers: { "content-type": "text/event-stream" } })
   });
   const providerConfig = {
     mode: "auto",
