@@ -252,8 +252,10 @@ export function createAlfieCoreServer({
     async run({ context, signal }) {
       const input = job.payload || {};
       await jobEngine.reportProgress(userId, job.id, 5, "Preparing your request");
+      let streamedAssistantText = "";
       const result = await agentLoop.run({
         userId,
+        onDelta: (chunk) => { streamedAssistantText += String(chunk || ""); },
         messages: cleanMessages(input.messages),
         dashboardState: input.dashboardState || {},
         mode: ["auto", "light", "standard", "work"].includes(input.mode) ? input.mode : "auto",
@@ -268,6 +270,18 @@ export function createAlfieCoreServer({
           jobEngine.reportProgress(userId, job.id, progress, detail).catch(() => {});
         }
       });
+      if (signal.aborted) {
+        const partialMessage = streamedAssistantText.trim();
+        if (partialMessage) {
+          await conversationStore.appendMessage(userId, job.conversationId, {
+            role: "assistant",
+            content: partialMessage + "\n\n*Generation stopped by you.*",
+            taskId: job.id,
+            afterTaskId: job.turnId || job.id
+          });
+        }
+        return { summary: partialMessage ? "Generation stopped; partial response saved." : "Generation stopped by user." };
+      }
       if (result.status === "timeout") throw Object.assign(new Error(result.message || "Chat task exceeded its processing budget."), { code: "CHAT_TASK_TIMEOUT" });
       if (result.status === "stream_interrupted") {
         const partialMessage = String(result.message || "").trim();
