@@ -194,8 +194,11 @@ export async function readStreamedProviderText(endpoint, response, { onDelta, si
     try {
       chunkResult = await reader.read();
     } catch (error) {
-      if (error && typeof error === "object" && !error.partialContent) error.partialContent = fullText;
-      throw error;
+      throw Object.assign(new Error("The provider stream ended unexpectedly."), {
+        code: "PROVIDER_STREAM_INTERRUPTED",
+        partialContent: fullText,
+        cause: error
+      });
     }
     const { value, done } = chunkResult;
     if (value) {
@@ -696,7 +699,7 @@ export class AgentLoop {
             }
           } catch (providerError) {
             if (controller.signal.aborted) throw providerError;
-            if (streamedToClient || ["PROVIDER_STREAM_INCOMPLETE", "PROVIDER_OUTPUT_LIMIT"].includes(providerError?.code)) {
+            if (streamedToClient || ["PROVIDER_STREAM_INCOMPLETE", "PROVIDER_STREAM_INTERRUPTED", "PROVIDER_OUTPUT_LIMIT"].includes(providerError?.code)) {
               this.dispatcher.resetTurn(turnId);
               return {
                 status: "stream_interrupted",
