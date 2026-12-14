@@ -6194,7 +6194,7 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
       const errText = partialText
         ? (window.AlfieChatLifecycle?.formatInterruptedResponseContent?.(partialText) || partialText + "\n\n*Response interrupted before completion.*")
         : (isConnDrop
-          ? "The connection was interrupted while building that response (" + rawMsg + "). Tip: for large website or multi-file builds, open **Options** (☰) and enable **Run in background** so Alfie finishes cleanly even if the browser sleeps."
+          ? "The connection was interrupted while building that response (" + rawMsg + "). If this was an ordinary chat turn, Alfie may still be working in the background. Reopen this conversation to check its task status."
           : "Unable to complete that response. " + rawMsg);
       renderMarkdown(assistantBody, errText);
       if (partialText) {
