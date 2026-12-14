@@ -6,7 +6,7 @@ import { safeUserKey, userDataFile, UserMutex, readUserJsonDocument, writeUserJs
 const CONVERSATION_ID_PATTERN = /^[a-f0-9-]{36}$/i;
 const MAX_CONVERSATIONS = 500;
 const MAX_MESSAGES = 500;
-const MAX_CONTENT_LENGTH = 50000;
+const MAX_CONTENT_LENGTH = 200000;
 
 function cleanActionCard(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -132,7 +132,7 @@ export class ConversationStore {
       for (const rawMessage of (Array.isArray(raw.messages) ? raw.messages.slice(-500) : [])) {
         if (!rawMessage || typeof rawMessage !== "object") continue;
         const role = rawMessage.role === "assistant" ? "assistant" : rawMessage.role === "user" ? "user" : "";
-        const content = String(rawMessage.content || "").slice(0, 50000);
+        const content = String(rawMessage.content || "").slice(0, MAX_CONTENT_LENGTH);
         if (!role || !content.trim() || rawMessage.transient === true) continue;
         const message = {
           id: CONVERSATION_ID_PATTERN.test(String(rawMessage.id || "")) ? String(rawMessage.id) : this.uuid(),
@@ -268,7 +268,7 @@ export class ConversationStore {
             status: 400, code: "CONVERSATION_IMPORT_INVALID"
           });
         }
-        if (String(message.content || "").length > 50000 || String(message.meta || "").length > 1000) {
+        if (String(message.content || "").length > MAX_CONTENT_LENGTH || String(message.meta || "").length > 1000) {
           throw Object.assign(new Error(`Legacy conversation ${index + 1}, message ${messageIndex + 1} exceeds the supported content size. No data was imported.`), {
             status: 413, code: "CONVERSATION_IMPORT_LIMIT"
           });
