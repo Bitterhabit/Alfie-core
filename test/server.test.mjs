@@ -245,6 +245,7 @@ test("cancelling a persistent chat task saves streamed partial output", async ()
   const identityAuth = createPetrioIdentityAuth({ secret: "identity-secret-".repeat(3) });
   const conversationStore = new ConversationStore({ dataDirectory: directory });
   const jobStore = new AsyncJobStore({ dataDirectory: directory });
+  const auditStore = new AuditStore({ dataDirectory: directory });
   const encoder = new TextEncoder();
   const providerRegistry = new ProviderRegistry({
     fetchImpl: async (_url, options) => {
@@ -274,7 +275,7 @@ test("cancelling a persistent chat task saves streamed partial output", async ()
     "content-type": "application/json"
   });
   try {
-    await withServer({ serviceToken: token, identityAuth, conversationStore, jobStore, providerRegistry, providerConfig }, async (base) => {
+    await withServer({ serviceToken: token, identityAuth, conversationStore, jobStore, auditStore, providerRegistry, providerConfig }, async (base) => {
       const submitRoute = "/v1/chat/tasks";
       const submitted = await fetch(base + submitRoute, {
         method: "POST",
