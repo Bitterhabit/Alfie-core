@@ -175,7 +175,7 @@ test("ordinary chat tasks persist, complete after submission, and deduplicate re
           'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}',
           "data: [DONE]",
           ""
-        ].join("\\n\\n"), { status: 200, headers: { "content-type": "text/event-stream" } })
+        ].join("\n\n"), { status: 200, headers: { "content-type": "text/event-stream" } })
   });
   const providerConfig = {
     mode: "auto",
@@ -226,6 +226,99 @@ test("ordinary chat tasks persist, complete after submission, and deduplicate re
       assert.equal(saved.messages.filter((message) => message.role === "user").length, 1);
       assert.equal(saved.messages.filter((message) => message.role === "assistant").length, 1);
       assert.equal(saved.messages.find((message) => message.role === "assistant").content, "A durable answer saved after the request returns.");
+    });
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
+test("cancelling a persistent chat task saves streamed partial output", async () => {
+  const fs = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { ConversationStore } = await import("../src/conversations/store.mjs");
+  const { AsyncJobStore } = await import("../src/jobs/engine.mjs");
+  const { ProviderRegistry } = await import("../src/providers/registry.mjs");
+  const { createPetrioIdentityAuth } = await import("../src/auth/petrioIdentity.mjs");
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "alfie-cancel-chat-"));
+  const token = "service-token-".repeat(3);
+  const identityAuth = createPetrioIdentityAuth({ secret: "identity-secret-".repeat(3) });
+  const conversationStore = new ConversationStore({ dataDirectory: directory });
+  const jobStore = new AsyncJobStore({ dataDirectory: directory });
+  const encoder = new TextEncoder();
+  const providerRegistry = new ProviderRegistry({
+    fetchImpl: async (_url, options) => {
+      if (options.method === "GET") {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: "cancel-model" }] }) };
+      }
+      const body = new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"This is a partial answer"}}]}\\n\\n'));
+          options.signal?.addEventListener("abort", () => {
+            try { controller.error(new Error("Provider request aborted.")); } catch {}
+          }, { once: true });
+        }
+      });
+      return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+    }
+  });
+  const providerConfig = {
+    mode: "auto",
+    endpoints: [{ id: "cancel", model: "cancel-model", baseUrl: "http://cancel-model/v1" }]
+  };
+  const conversation = await conversationStore.create("user-cancel", { title: "Cancellation test" });
+  const turnId = "22222222-2222-4222-8222-222222222222";
+  const headersFor = (method, route) => ({
+    authorization: `Bearer ${token}`,
+    ...identityAuth.sign("user-cancel", { method, path: route }),
+    "content-type": "application/json"
+  });
+  try {
+    await withServer({ serviceToken: token, identityAuth, conversationStore, jobStore, providerRegistry, providerConfig }, async (base) => {
+      const submitRoute = "/v1/chat/tasks";
+      const submitted = await fetch(base + submitRoute, {
+        method: "POST",
+        headers: headersFor("POST", submitRoute),
+        body: JSON.stringify({
+          conversationId: conversation.id,
+          turnId,
+          messages: [{ role: "user", content: "Write a long answer that I may stop." }],
+          mode: "auto",
+          agentProvider: "local"
+        })
+      });
+      assert.equal(submitted.status, 202);
+      const job = (await submitted.json()).job;
+      let running = false;
+      for (let attempt = 0; attempt < 100 && !running; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        const statusRoute = `/v1/jobs/${job.id}`;
+        const response = await fetch(base + statusRoute, { headers: headersFor("GET", statusRoute) });
+        const current = (await response.json()).job;
+        running = current.status === "running";
+      }
+      assert.equal(running, true, "The background task should enter the running state.");
+      await new Promise((resolve) => setTimeout(resolve, 80));
+
+      const cancelRoute = `/v1/jobs/${job.id}/cancel`;
+      const cancelled = await fetch(base + cancelRoute, {
+        method: "POST",
+        headers: headersFor("POST", cancelRoute),
+        body: JSON.stringify({ reason: "Stopped by user from chat" })
+      });
+      assert.equal(cancelled.status, 200);
+      assert.equal((await cancelled.json()).job.status, "cancelled");
+
+      let saved = await conversationStore.get("user-cancel", conversation.id);
+      for (let attempt = 0; attempt < 40 && !saved.messages.some((message) => message.role === "assistant"); attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        saved = await conversationStore.get("user-cancel", conversation.id);
+      }
+      const partial = saved.messages.find((message) => message.role === "assistant");
+      assert.ok(partial, "The partial assistant response should be saved.");
+      assert.match(partial.content, /This is a partial answer/);
+      assert.match(partial.content, /Generation stopped by you/);
+      assert.equal(partial.taskId, job.id);
     });
   } finally {
     await fs.rm(directory, { recursive: true, force: true });
