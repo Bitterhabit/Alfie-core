@@ -51,6 +51,18 @@ test("Ollama provider stream requires done=true and rejects output-limit complet
 });
 
 
+test("Ollama reports done_reason length as an output-limit interruption", async () => {
+  await assert.rejects(
+    () => readStreamedProviderText(
+      { provider: "ollama" },
+      new Response('{"message":{"content":"Partial"},"done":true,"done_reason":"length"}\\n', {
+        headers: { "content-type": "application/x-ndjson" }
+      })
+    ),
+    (error) => error.code === "PROVIDER_OUTPUT_LIMIT"
+  );
+});
+
 test("AgentLoop returns an interrupted turn when a provider stream drops after emitting partial text", async () => {
   const registry = new ToolRegistry();
   const partialChunks = [];
