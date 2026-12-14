@@ -11502,7 +11502,7 @@ function openProviderEditor(endpoint = null) {
   $("#provider-field-mode").value = isEdit ? (endpoint.mode || "standard") : "standard";
   $("#provider-field-priority").value = String(isEdit ? (endpoint.priority ?? 50) : 60);
   $("#provider-field-temperature").value = String(isEdit ? (endpoint.temperature ?? 0.4) : 0.4);
-  $("#provider-field-max-tokens").value = String(isEdit ? (endpoint.maxTokens ?? 700) : 700);
+  $("#provider-field-max-tokens").value = String(isEdit ? (endpoint.maxTokens ?? 8192) : 8192);
   $("#provider-field-trusted-local").checked = isEdit ? Boolean(endpoint.trustedLocal) : (detectedType === "ollama");
   $("#provider-field-enabled").checked = isEdit ? endpoint.enabled !== false : true;
   $("#provider-field-credential").value = "";
@@ -11537,7 +11537,7 @@ function buildEndpointPayloadFromForm() {
     mode: $("#provider-field-mode")?.value || "standard",
     priority: Number($("#provider-field-priority")?.value || 50),
     temperature: Number($("#provider-field-temperature")?.value ?? 0.4),
-    maxTokens: Number($("#provider-field-max-tokens")?.value || 700),
+    maxTokens: Number($("#provider-field-max-tokens")?.value || 8192),
     trustedLocal: Boolean($("#provider-field-trusted-local")?.checked),
     enabled: Boolean($("#provider-field-enabled")?.checked),
     model: $("#provider-field-model")?.value?.trim() || ""
