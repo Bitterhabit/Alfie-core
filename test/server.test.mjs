@@ -306,7 +306,7 @@ test("cancelling a persistent chat task saves streamed partial output", async ()
         headers: headersFor("POST", cancelRoute),
         body: JSON.stringify({ reason: "Stopped by user from chat" })
       });
-      assert.equal(cancelled.status, 200);
+      assert.equal(cancelled.status, 200, await cancelled.clone().text());
       assert.equal((await cancelled.json()).job.status, "cancelled");
 
       let saved = await conversationStore.get("user-cancel", conversation.id);
