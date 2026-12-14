@@ -8,7 +8,7 @@ Every ordinary chat turn is submitted as a persisted background task. Generation
 
 1. Open the conversation you want the result saved into.
 2. Send a normal message. Alfie saves the user turn and returns a task ID immediately.
-3. The chat shows progress while the page is open. You can leave the page, switch conversations, refresh, or close the browser; the Core worker continues independently.
+3. The chat shows progress while the page is open. You can leave the page, switch conversations, refresh, or close the browser; the Core worker continues independently. When you reopen the conversation, Alfie restores the active task and shows its latest saved checkpoint while it continues.
 4. Reopen the same conversation to see whether the task is queued, running, waiting for approval, completed, failed, or interrupted.
 5. The assistant result is saved into the original conversation when execution completes.
 
