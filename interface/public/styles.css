@@ -1285,6 +1285,13 @@ input:focus,textarea:focus,select:focus{
 @keyframes feedback-tag-fade{from{opacity:0;transform:translateX(-3px)}to{opacity:1;transform:translateX(0)}}
 
 /* THINKING INDICATOR */
+.chat-task-status{
+  display:block;
+  margin-top:6px;
+  color:var(--muted-text, #8b8797);
+  font-size:11px;
+  line-height:1.45;
+}
 .chat-task-stop{
   padding:5px 9px;
   font-size:10px;
