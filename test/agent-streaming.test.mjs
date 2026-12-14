@@ -59,7 +59,7 @@ test("Ollama reports done_reason length as an output-limit interruption", async 
         headers: { "content-type": "application/x-ndjson" }
       })
     ),
-    (error) => error.code === "PROVIDER_OUTPUT_LIMIT"
+    (error) => error.code === "PROVIDER_OUTPUT_LIMIT" && error.partialContent === "Partial"
   );
 });
 
@@ -134,4 +134,5 @@ test("AgentLoop treats a provider socket reset after partial output as an interr
   assert.equal(partialChunks.join(""), "Partial before socket reset");
   assert.equal(result.status, "stream_interrupted");
   assert.equal(result.code, "PROVIDER_STREAM_INTERRUPTED");
+  assert.match(result.message, /Partial before socket reset/);
 });
