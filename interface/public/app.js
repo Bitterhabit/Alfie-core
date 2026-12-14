@@ -5643,6 +5643,30 @@ async function persistMessage(role, content, conversationId = state.activeConver
   return payload.message;
 }
 
+function createBackgroundTaskStopButton(jobId, onStopping = () => {}) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary-button chat-task-stop";
+  button.textContent = "Stop";
+  button.setAttribute("aria-label", "Stop this response");
+  button.addEventListener("click", async () => {
+    button.disabled = true;
+    button.textContent = "Stopping…";
+    try {
+      await api("/api/core/jobs/" + encodeURIComponent(jobId) + "/cancel", {
+        method: "POST",
+        body: JSON.stringify({ reason: "Stopped by user from chat" })
+      });
+      onStopping();
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = "Stop";
+      toast(error.message || "Could not stop this response.");
+    }
+  });
+  return button;
+}
+
 async function restoreBackgroundTaskNotice(conversationId) {
   try {
     const response = await api("/api/core/jobs?limit=100");
@@ -5658,7 +5682,12 @@ async function restoreBackgroundTaskNotice(conversationId) {
       else if (job.status === "failed") notice = "This background task failed: " + (job.error || "No error details were recorded.");
       else if (job.status === "cancelled") notice = "This background task was cancelled.";
       const body = appendMessageElement({ role: "assistant", content: notice });
-      if (job.status === "queued" || job.status === "running" || job.status === "awaiting_approval") {
+      if (job.status === "queued" || job.status === "running") {
+        body.appendChild(createBackgroundTaskStopButton(job.id, () => {
+          body.textContent = "Stopping and saving any partial response…";
+        }));
+        watchBackgroundChatTask(job.id, conversationId, body, null);
+      } else if (job.status === "awaiting_approval") {
         watchBackgroundChatTask(job.id, conversationId, body, null);
       }
     }
@@ -5895,27 +5924,10 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
       thinking = null;
       backgroundIndicator?.setStage("Alfie is working in the background…");
       if (backgroundIndicator?.element) {
-        const stopTaskButton = document.createElement("button");
-        stopTaskButton.type = "button";
-        stopTaskButton.className = "secondary-button chat-task-stop";
-        stopTaskButton.textContent = "Stop";
-        stopTaskButton.setAttribute("aria-label", "Stop this response");
-        stopTaskButton.addEventListener("click", async () => {
-          stopTaskButton.disabled = true;
-          stopTaskButton.textContent = "Stopping…";
-          try {
-            await api("/api/core/jobs/" + encodeURIComponent(submitted.job.id) + "/cancel", {
-              method: "POST",
-              body: JSON.stringify({ reason: "Stopped by user from chat" })
-            });
-            backgroundIndicator.setStage("Saving any partial response…");
-          } catch (error) {
-            stopTaskButton.disabled = false;
-            stopTaskButton.textContent = "Stop";
-            toast(error.message || "Could not stop this response.");
-          }
-        });
-        backgroundIndicator.element.appendChild(stopTaskButton);
+        backgroundIndicator.element.appendChild(createBackgroundTaskStopButton(
+          submitted.job.id,
+          () => backgroundIndicator.setStage("Saving any partial response…")
+        ));
       }
       window.alfieSoul?.setState("working", "amber");
       toast("Task started. Alfie will keep working if you leave this chat.");
