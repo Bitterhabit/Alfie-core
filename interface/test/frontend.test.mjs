@@ -762,8 +762,8 @@ test("ordinary chat uses persistent background tasks while permission retry stay
   assert.ok(app.includes('await sendMessage(card.retryPrompt, { skipPersistUser: true, forceForeground: true })'));
   assert.ok(app.includes("if (!forceForeground) {"));
   assert.ok(!app.includes("background-task-toggle"));
-  assert.ok(app.includes('stopTaskButton.className = "secondary-button chat-task-stop"'));
-  assert.ok(app.includes('"/api/core/jobs/" + encodeURIComponent(submitted.job.id) + "/cancel"'));
+  assert.ok(app.includes('button.className = "secondary-button chat-task-stop"'));
+  assert.ok(app.includes('"/api/core/jobs/" + encodeURIComponent(jobId) + "/cancel"'));
   assert.ok(app.includes("Generation stopped. You can rewrite and resend your prompt."));
   assert.ok(!app.includes("Continue response"));
 });
