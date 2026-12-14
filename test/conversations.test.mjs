@@ -22,6 +22,18 @@ test("persists conversations and messages for their verified owner", async () =>
   });
 });
 
+test("persists large assistant responses without silently truncating them", async () => {
+  await temporaryStore(async (store) => {
+    const conversation = await store.create("user-large");
+    const longAnswer = "Detailed response section. ".repeat(5000);
+    const saved = await store.appendMessage("user-large", conversation.id, { role: "assistant", content: longAnswer });
+    assert.equal(saved.content.length, longAnswer.trim().length);
+    const reopened = new ConversationStore({ dataDirectory: store.dataDirectory });
+    const restored = await reopened.get("user-large", conversation.id);
+    assert.equal(restored.messages[0].content, longAnswer.trim());
+  });
+});
+
 test("isolates conversation data between users", async () => {
   await temporaryStore(async (store) => {
     const conversation = await store.create("user-1");
