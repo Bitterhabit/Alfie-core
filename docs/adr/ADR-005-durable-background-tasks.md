@@ -39,7 +39,7 @@ Task payloads must be bounded and validated at submission. Sensitive prompt cont
 - The worker propagates an AbortSignal to provider and tool work and stops at safe checkpoints.
 - [x] Owner-scoped polling returns persisted status, checkpoints, and completed artifacts after reconnect.
 - [x] Background chat tasks preserve the original conversation association and attach the assistant result exactly once by task ID.
-- [x] The UI offers an explicit background-run toggle, polls job state while the chat remains open, and restores task status when a conversation is reopened. Streaming progress is an optional transport over the same persisted state, not the source of truth.
+- [x] Every ordinary chat turn uses the persistent task path by default. The UI polls job state while the chat remains open and restores active task status when a conversation is reopened. Persisted task state and conversation messages are the source of truth; browser transport is not.
 
 ### 3. Restart recovery and execution safety
 
@@ -54,7 +54,7 @@ Tool side effects must continue to use the existing registered-tool, permission,
 
 ### 4. Chat task behaviour
 
-- Short interactive turns may continue to use the streaming chat path.
+- All ordinary turns use persistent tasks. A live streaming connection for specialised flows must never be the source of truth for task execution.
 - When work is submitted as a background chat task, persist the original user turn and its conversation association before returning the task ID.
 - Closing/reopening the UI must not cancel or duplicate the task.
 - The UI must show queued/running/awaiting-approval/completed/failed/cancelled/interrupted states, progress, and cancellation where valid.
