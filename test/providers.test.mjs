@@ -13,6 +13,8 @@ test("normalises legacy and multi-endpoint configuration while limiting endpoint
   const legacy = normaliseConfig({ provider: "ollama", baseUrl: "http://thor:11434", model: "qwen2.5:14b" });
   assert.equal(legacy.endpoints[0].id, "legacy-primary");
   assert.equal(legacy.endpoints[0].provider, "ollama");
+  assert.equal(legacy.endpoints[0].maxTokens, 8192);
+  assert.equal(normaliseEndpoint({ maxTokens: 20000 }).maxTokens, 16384);
   const config = normaliseConfig({ endpoints: Array.from({ length: 10 }, (_, i) => ({ id: "same", model: `m${i}` })) });
   assert.equal(config.endpoints.length, 8);
   assert.equal(new Set(config.endpoints.map((item) => item.id)).size, 8);
@@ -112,6 +114,17 @@ test("sends provider-specific chat payloads and parses non-streaming responses",
   assert.equal(result.content, "Hello from Ollama");
   assert.equal(requests[0].body.options.num_predict, 256);
   assert.equal(requests[0].body.stream, false);
+});
+
+test("non-streaming provider output-limit finishes are reported as incomplete", async () => {
+  const registry = new ProviderRegistry({
+    fetchImpl: async () => response({ choices: [{ message: { content: "Partial" }, finish_reason: "length" }] })
+  });
+  const endpoint = normaliseEndpoint({ baseUrl: "http://model/v1", model: "m" });
+  await assert.rejects(
+    () => registry.chat(endpoint, [{ role: "user", content: "Write a long report" }]),
+    (error) => error.code === "PROVIDER_OUTPUT_LIMIT"
+  );
 });
 
 test("retries the next healthy provider when the preferred model fails", async () => {
