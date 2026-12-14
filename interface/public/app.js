@@ -12115,9 +12115,6 @@ function updateChatContextSummary() {
   const modeLabel = modeSel?.options?.[modeSel.selectedIndex]?.textContent?.trim() || "Auto";
   parts.push(modeLabel);
 
-  if ($("#background-task-toggle")?.checked) {
-    parts.push("Background");
-  }
   summaryEl.textContent = parts.join(" · ");
 }
 
@@ -12215,7 +12212,7 @@ function initChatOptionsMenu() {
     }
   });
 
-  for (const selector of ["#chat-project-select", "#working-mode-select", "#learning-mode-select", "#agent-provider", "#model-mode", "#background-task-toggle"]) {
+  for (const selector of ["#chat-project-select", "#working-mode-select", "#learning-mode-select", "#agent-provider", "#model-mode"]) {
     $(selector)?.addEventListener("change", () => updateChatContextSummary());
   }
 
