@@ -668,7 +668,7 @@ export class AgentLoop {
               ? "light"
               : mode;
 
-            if (allowPlainTextFinal && typeof onDelta === "function" && typeof this.providerRegistry?.openStream === "function") {
+            if (typeof onDelta === "function" && typeof this.providerRegistry?.openStream === "function") {
               const opened = await awaitWithAbort(
                 this.providerRegistry.openStream(activeProviderConfig, context.messages, effectiveProviderMode, { signal: controller.signal }),
                 controller.signal
