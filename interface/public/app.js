@@ -5290,29 +5290,6 @@ function createChatApprovalCard(card, { conversationId = state.activeConversatio
   return approval;
 }
 
-function appendContinueResponseControl(messageArticle, conversationId) {
-  const actions = messageArticle?.querySelector(".message-actions");
-  if (!actions || actions.querySelector(".continue-response-btn")) return;
-  const button = document.createElement("button");
-  button.type = "button"; button.className = "reaction-btn continue-response-btn";
-  button.setAttribute("aria-label", "Continue interrupted response");
-  button.title = "Continue the answer from where it stopped";
-  button.innerHTML = '<span aria-hidden="true">↻</span><span class="reaction-label">Continue response</span>';
-  button.addEventListener("click", async (event) => {
-    event.preventDefault(); event.stopPropagation();
-    if (state.sending) { toast("Wait for the current response to finish first."); return; }
-    button.disabled = true;
-    try {
-      const targetConversationId = conversationId || state.activeConversationId;
-      if (targetConversationId) await loadConversation(targetConversationId);
-      setView("chat");
-      const prompt = window.AlfieChatLifecycle?.buildInterruptedResponseContinuationPrompt?.() || "Continue the previous answer from exactly where it stopped. Do not repeat text already shown or rerun completed actions.";
-      await sendMessage(prompt, { forceForeground: true });
-    } catch (error) { toast(error?.message || "Could not continue the interrupted response."); }
-    finally { if (button.isConnected) button.disabled = false; }
-  });
-  actions.appendChild(button);
-}
 function appendMessageElement(message) {
   const article = document.createElement("article");
   article.className = "message " + (message.role === "user" ? "user" : "assistant");
@@ -5343,7 +5320,6 @@ function appendMessageElement(message) {
   if (message.role === "assistant") {
     const actions = createReactionControls(message);
     article.appendChild(actions);
-    if (interruptedContent?.interrupted) appendContinueResponseControl(article, state.activeConversationId);
     if (message.actionCard) {
       article.insertBefore(createChatApprovalCard(message.actionCard, { conversationId: state.activeConversationId }), actions);
     }
@@ -6234,7 +6210,6 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
       if (messageArticle) {
         messageArticle.querySelector(".message-actions")?.remove();
         messageArticle.appendChild(createReactionControls({ role: "assistant", content: errText }));
-      if (partialText) appendContinueResponseControl(messageArticle, activeConversationIdForTurn || state.activeConversationId || conversationId);
       }
     }
     loadConversations().catch(() => {});
