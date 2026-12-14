@@ -253,7 +253,7 @@ test("cancelling a persistent chat task saves streamed partial output", async ()
       }
       const body = new ReadableStream({
         start(controller) {
-          controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"This is a partial answer"}}]}\\n\\n'));
+          controller.enqueue(encoder.encode('data: {"choices":[{"delta":{"content":"This is a partial answer"}}]}\n\n'));
           options.signal?.addEventListener("abort", () => {
             try { controller.error(new Error("Provider request aborted.")); } catch {}
           }, { once: true });
