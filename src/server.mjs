@@ -269,6 +269,17 @@ export function createAlfieCoreServer({
         }
       });
       if (result.status === "timeout") throw Object.assign(new Error(result.message || "Chat task exceeded its processing budget."), { code: "CHAT_TASK_TIMEOUT" });
+      if (result.status === "stream_interrupted") {
+        const partialMessage = String(result.message || "").trim();
+        if (partialMessage) {
+          await conversationStore.appendMessage(userId, job.conversationId, {
+            role: "assistant", content: partialMessage, taskId: job.id, afterTaskId: job.turnId
+          });
+        }
+        throw Object.assign(new Error("The response was interrupted before completion. " + (result.code || "PROVIDER_STREAM_INTERRUPTED")), {
+          code: result.code || "PROVIDER_STREAM_INTERRUPTED"
+        });
+      }
       const assistantMessage = String(result.message || "The background task finished without a response.");
       await jobEngine.reportProgress(userId, job.id, 90, "Saving the response to your conversation");
       const approvalActionCard = result.status === "awaiting_user_approval" && result.actionId
