@@ -7,6 +7,7 @@ const CONVERSATION_ID_PATTERN = /^[a-f0-9-]{36}$/i;
 const MAX_CONVERSATIONS = 500;
 const MAX_MESSAGES = 500;
 const MAX_CONTENT_LENGTH = 200000;
+const MAX_IMPORT_CONTENT_LENGTH = 50000;
 
 function cleanActionCard(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
@@ -268,7 +269,7 @@ export class ConversationStore {
             status: 400, code: "CONVERSATION_IMPORT_INVALID"
           });
         }
-        if (String(message.content || "").length > MAX_CONTENT_LENGTH || String(message.meta || "").length > 1000) {
+        if (String(message.content || "").length > MAX_IMPORT_CONTENT_LENGTH || String(message.meta || "").length > 1000) {
           throw Object.assign(new Error(`Legacy conversation ${index + 1}, message ${messageIndex + 1} exceeds the supported content size. No data was imported.`), {
             status: 413, code: "CONVERSATION_IMPORT_LIMIT"
           });
