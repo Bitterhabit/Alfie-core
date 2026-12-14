@@ -5683,6 +5683,10 @@ async function restoreBackgroundTaskNotice(conversationId) {
       else if (job.status === "cancelled") notice = "This background task was cancelled.";
       const body = appendMessageElement({ role: "assistant", content: notice });
       if (job.status === "queued" || job.status === "running") {
+        const taskStatus = document.createElement("span");
+        taskStatus.className = "chat-task-status";
+        taskStatus.textContent = job.status === "queued" ? "Waiting for Alfie…" : (job.checkpoints?.[job.checkpoints.length - 1]?.summary || "Still working in the background…");
+        body.appendChild(taskStatus);
         body.appendChild(createBackgroundTaskStopButton(job.id, () => {
           body.textContent = "Stopping and saving any partial response…";
         }));
@@ -5709,7 +5713,12 @@ async function watchBackgroundChatTask(jobId, conversationId, assistantBody, ind
       const job = response.job;
       if (job.status === "queued" || job.status === "running") {
         const checkpoint = job.checkpoints?.[job.checkpoints.length - 1]?.summary;
-        indicator?.setStage(checkpoint || (job.status === "queued" ? "Waiting for Alfie…" : "Still working in the background…"));
+        const statusText = checkpoint || (job.status === "queued" ? "Waiting for Alfie…" : "Still working in the background…");
+        indicator?.setStage(statusText);
+        const restoredStatus = assistantBody?.querySelector?.(".chat-task-status");
+        if (restoredStatus) {
+          restoredStatus.textContent = job.status === "queued" ? statusText : `Alfie is working · ${statusText}`;
+        }
         setTimeout(poll, 2500);
         return;
       }
