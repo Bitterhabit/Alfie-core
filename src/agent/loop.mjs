@@ -175,7 +175,7 @@ export async function readStreamedProviderText(endpoint, response, { onDelta, si
     const finishReason = choices.find((choice) => choice?.finish_reason !== undefined && choice?.finish_reason !== null)?.finish_reason;
     if (finishReason !== undefined) {
       if (["length", "max_tokens", "max_output_tokens"].includes(String(finishReason).toLowerCase())) {
-        throw Object.assign(new Error("The model reached its output limit before completing the response."), { code: "PROVIDER_OUTPUT_LIMIT" });
+        throw Object.assign(new Error("The model reached its output limit before completing the response."), { code: "PROVIDER_OUTPUT_LIMIT", partialContent: fullText });
       }
       completionMarkerSeen = true;
     }
@@ -190,7 +190,14 @@ export async function readStreamedProviderText(endpoint, response, { onDelta, si
       try { await reader.cancel(); } catch {}
       throw Object.assign(new Error("Alfie turn deadline reached."), { name: "AbortError" });
     }
-    const { value, done } = await reader.read();
+    let chunkResult;
+    try {
+      chunkResult = await reader.read();
+    } catch (error) {
+      if (error && typeof error === "object" && !error.partialContent) error.partialContent = fullText;
+      throw error;
+    }
+    const { value, done } = chunkResult;
     if (value) {
       buffer += decoder.decode(value, { stream: !done });
       const lines = buffer.split(/\r?\n/);
