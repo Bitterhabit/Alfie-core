@@ -2,13 +2,12 @@
 
 ## When to use it
 
-Use the **Run in background** checkbox in the chat composer for work that may take several minutes or where you may close the browser before Alfie finishes. Ordinary chat continues to use the live streaming path.
+Every ordinary chat turn is submitted as a persisted background task. Generation is owned by Alfie Core, not by the browser tab, chat HTTP request, or streaming connection. The interface watches task status while open; leaving, refreshing, switching conversations, or closing the app does not cancel generation.
 
 ## Start and follow a task
 
 1. Open the conversation you want the result saved into.
-2. Enable **Run in background** beside the chat mode controls.
-3. Send the request. Alfie saves the user turn and returns a task ID immediately.
+2. Send a normal message. Alfie saves the user turn and returns a task ID immediately.
 4. The chat shows progress while the page is open. You can leave the page or close the browser; the Core worker continues independently.
 5. Reopen the same conversation to see whether the task is queued, running, waiting for approval, completed, failed, or interrupted.
 6. The assistant result is saved into the original conversation when execution completes.
