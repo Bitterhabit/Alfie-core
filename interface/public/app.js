@@ -5719,6 +5719,9 @@ async function watchBackgroundChatTask(jobId, conversationId, assistantBody, ind
         return;
       }
       const failure = job.error || `Background task ${job.status}.`;
+      if (job.status === "failed" && state.activeConversationId === conversationId) {
+        await loadConversation(conversationId);
+      }
       if (assistantBody?.isConnected) {
         renderMarkdown(assistantBody, "I could not complete that background task. " + failure);
         assistantBody.dataset.rawContent = assistantBody.textContent || failure;
