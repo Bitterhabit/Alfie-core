@@ -355,7 +355,7 @@ export class AgentLoop {
     });
   }
 
-  async run({ userId, messages, dashboardState = {}, mode = "auto", workingMode = "companion", projectId = null, agentProvider = "local", approvalContinuation = null, providerConfigOverride = null, turnId = randomUUID(), signal: parentSignal, onProgress, onDelta }) {
+  async run({ userId, messages, dashboardState = {}, mode = "auto", workingMode = "companion", projectId = null, agentProvider = "local", approvalContinuation = null, providerConfigOverride = null, turnId = randomUUID(), signal: parentSignal, onProgress, onDelta, streamOutput = false }) {
     const started = this.now();
     const stageTimings = {
       storeReadsMs: 0,
@@ -668,7 +668,7 @@ export class AgentLoop {
               ? "light"
               : mode;
 
-            if (typeof onDelta === "function" && typeof this.providerRegistry?.openStream === "function") {
+            if ((allowPlainTextFinal || streamOutput) && typeof onDelta === "function" && typeof this.providerRegistry?.openStream === "function") {
               const opened = await awaitWithAbort(
                 this.providerRegistry.openStream(activeProviderConfig, context.messages, effectiveProviderMode, { signal: controller.signal }),
                 controller.signal
