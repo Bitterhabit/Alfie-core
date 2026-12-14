@@ -5718,6 +5718,12 @@ async function watchBackgroundChatTask(jobId, conversationId, assistantBody, ind
         window.alfieSoul?.pulse("completed", 1800, "idle", "purple");
         return;
       }
+      if (job.status === "cancelled") {
+        if (state.activeConversationId === conversationId) await loadConversation(conversationId);
+        toast("Generation stopped. You can rewrite and resend your prompt.");
+        window.alfieSoul?.setState("idle", "purple");
+        return;
+      }
       const failure = job.error || `Background task ${job.status}.`;
       if (job.status === "failed" && state.activeConversationId === conversationId) {
         await loadConversation(conversationId);
@@ -5888,6 +5894,29 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
       const backgroundIndicator = thinking;
       thinking = null;
       backgroundIndicator?.setStage("Alfie is working in the background…");
+      if (backgroundIndicator?.element) {
+        const stopTaskButton = document.createElement("button");
+        stopTaskButton.type = "button";
+        stopTaskButton.className = "secondary-button chat-task-stop";
+        stopTaskButton.textContent = "Stop";
+        stopTaskButton.setAttribute("aria-label", "Stop this response");
+        stopTaskButton.addEventListener("click", async () => {
+          stopTaskButton.disabled = true;
+          stopTaskButton.textContent = "Stopping…";
+          try {
+            await api("/api/core/jobs/" + encodeURIComponent(submitted.job.id) + "/cancel", {
+              method: "POST",
+              body: JSON.stringify({ reason: "Stopped by user from chat" })
+            });
+            backgroundIndicator.setStage("Saving any partial response…");
+          } catch (error) {
+            stopTaskButton.disabled = false;
+            stopTaskButton.textContent = "Stop";
+            toast(error.message || "Could not stop this response.");
+          }
+        });
+        backgroundIndicator.element.appendChild(stopTaskButton);
+      }
       window.alfieSoul?.setState("working", "amber");
       toast("Task started. Alfie will keep working if you leave this chat.");
       watchBackgroundChatTask(submitted.job.id, conversationId, assistantBody, backgroundIndicator);
