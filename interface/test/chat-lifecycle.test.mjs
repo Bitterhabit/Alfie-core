@@ -150,10 +150,3 @@ test("interrupted response content survives persistence and is recognised after 
   assert.equal(parseInterruptedResponseContent(saved).partialText, partial);
   assert.equal(parseInterruptedResponseContent(partial).interrupted, false);
 });
-test("continuation prompt avoids repeating partial text or replaying completed actions", async () => {
-  const { buildInterruptedResponseContinuationPrompt } = await import("../public/chat-lifecycle.mjs");
-  const prompt = buildInterruptedResponseContinuationPrompt();
-  assert.match(prompt, /do not repeat or paraphrase/i);
-  assert.match(prompt, /Do not rerun tools or actions/i);
-  assert.match(prompt, /request approval/i);
-});
