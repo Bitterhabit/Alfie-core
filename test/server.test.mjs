@@ -154,6 +154,81 @@ test("chat endpoint rejects malformed and empty message requests", async () => {
   });
 });
 
+test("ordinary chat tasks persist, complete after submission, and deduplicate retries", async () => {
+  const fs = await import("node:fs/promises");
+  const os = await import("node:os");
+  const path = await import("node:path");
+  const { ConversationStore } = await import("../src/conversations/store.mjs");
+  const { AsyncJobStore } = await import("../src/jobs/engine.mjs");
+  const { ProviderRegistry } = await import("../src/providers/registry.mjs");
+  const { createPetrioIdentityAuth } = await import("../src/auth/petrioIdentity.mjs");
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), "alfie-durable-chat-"));
+  const token = "service-token-".repeat(3);
+  const identityAuth = createPetrioIdentityAuth({ secret: "identity-secret-".repeat(3) });
+  const conversationStore = new ConversationStore({ dataDirectory: directory });
+  const jobStore = new AsyncJobStore({ dataDirectory: directory });
+  const providerRegistry = new ProviderRegistry({
+    fetchImpl: async (_url, options) => options.method === "GET"
+      ? { ok: true, status: 200, text: async () => JSON.stringify({ data: [{ id: "test-model" }] }) }
+      : { ok: true, status: 200, json: async () => ({
+          choices: [{ message: { content: JSON.stringify({ type: "final", message: "A durable answer saved after the request returns." }) } }]
+        }) }
+  });
+  const providerConfig = {
+    mode: "auto",
+    endpoints: [{ id: "test", model: "test-model", baseUrl: "http://model:1234/v1" }]
+  };
+  const conversation = await conversationStore.create("user-a", { title: "Durable chat test" });
+  const turnId = "11111111-1111-4111-8111-111111111111";
+  const headersFor = (method, route) => ({
+    authorization: `Bearer ${token}`,
+    ...identityAuth.sign("user-a", { method, path: route }),
+    "content-type": "application/json"
+  });
+  try {
+    await withServer({ serviceToken: token, identityAuth, conversationStore, jobStore, providerRegistry, providerConfig }, async (base) => {
+      const route = "/v1/chat/tasks";
+      const body = {
+        conversationId: conversation.id,
+        turnId,
+        messages: [{ role: "user", content: "Write and save a durable response." }],
+        mode: "auto",
+        agentProvider: "local"
+      };
+      const submitted = await fetch(base + route, {
+        method: "POST", headers: headersFor("POST", route), body: JSON.stringify(body)
+      });
+      assert.equal(submitted.status, 202);
+      const firstJob = (await submitted.json()).job;
+      assert.equal(firstJob.kind, "chat_turn");
+      assert.equal(firstJob.conversationId, conversation.id);
+
+      let currentJob = firstJob;
+      for (let attempt = 0; attempt < 100 && !["completed", "failed", "interrupted"].includes(currentJob.status); attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const statusRoute = `/v1/jobs/${firstJob.id}`;
+        const status = await fetch(base + statusRoute, { headers: headersFor("GET", statusRoute) });
+        assert.equal(status.status, 200);
+        currentJob = (await status.json()).job;
+      }
+      assert.equal(currentJob.status, "completed", currentJob.error || "The background chat task did not complete.");
+
+      const retried = await fetch(base + route, {
+        method: "POST", headers: headersFor("POST", route), body: JSON.stringify(body)
+      });
+      assert.ok([200, 202].includes(retried.status));
+      assert.equal((await retried.json()).job.id, firstJob.id);
+
+      const saved = await conversationStore.get("user-a", conversation.id);
+      assert.equal(saved.messages.filter((message) => message.role === "user").length, 1);
+      assert.equal(saved.messages.filter((message) => message.role === "assistant").length, 1);
+      assert.equal(saved.messages.find((message) => message.role === "assistant").content, "A durable answer saved after the request returns.");
+    });
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true });
+  }
+});
+
 test("streaming chat returns newline-delimited meta, delta and done events", async () => {
   const token = "service-token-".repeat(3);
   const { ProviderRegistry } = await import("../src/providers/registry.mjs");
