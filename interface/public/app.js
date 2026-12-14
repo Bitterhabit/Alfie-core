@@ -5851,7 +5851,7 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
     if (!state.activeConversationId) await newConversation({ fromSend: true });
     const conversationId = state.activeConversationId;
     activeConversationIdForTurn = conversationId;
-    if ($("#background-task-toggle")?.checked && !forceForeground) {
+    if (!forceForeground) {
       const turnId = crypto.randomUUID();
       const outgoingMessages = [];
       if (state.activeConversation?.handoffContext) {
@@ -5882,8 +5882,6 @@ async function sendMessage(rawText, { skipPersistUser = false, forceForeground =
           agentProvider: selectedAgentProvider, dashboardState
         })
       });
-      const backgroundToggle = $("#background-task-toggle");
-      if (backgroundToggle) backgroundToggle.checked = false;
       const backgroundIndicator = thinking;
       thinking = null;
       backgroundIndicator?.setStage("Alfie is working in the background…");
