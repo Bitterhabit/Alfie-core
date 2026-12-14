@@ -10,7 +10,7 @@ Every ordinary chat turn is submitted as a persisted background task. Generation
 2. Send a normal message. Alfie saves the user turn and returns a task ID immediately.
 3. The chat shows progress while the page is open. You can leave the page, switch conversations, refresh, or close the browser; the Core worker continues independently.
 4. Reopen the same conversation to see whether the task is queued, running, waiting for approval, completed, failed, or interrupted.
-6. The assistant result is saved into the original conversation when execution completes.
+5. The assistant result is saved into the original conversation when execution completes.
 
 ## Approval and cancellation
 
@@ -21,6 +21,7 @@ Every ordinary chat turn is submitted as a persisted background task. Generation
 ## Limits and recovery
 
 - Agent execution and provider requests have a 30-minute ceiling. The chat client transport allows 35 minutes; background task submission itself returns immediately.
+- New provider endpoints default to 8,192 output tokens and can be configured up to 16,384. Individual models may impose a lower context or output limit; a provider-reported output-limit finish is marked incomplete rather than presented as a complete answer.
 - Closing the browser does not cancel a running task.
 - If Alfie Core restarts while a task is running, the task is marked **interrupted** rather than automatically replayed. This avoids repeating a tool side effect. Queued tasks are picked up when you next open a conversation or the jobs list.
 - The worker currently runs in one Core process. It does not yet resume an in-flight model turn from a checkpoint after a Core restart.
