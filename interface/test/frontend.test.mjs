@@ -765,6 +765,9 @@ test("ordinary chat uses persistent background tasks while permission retry stay
   assert.ok(app.includes('button.className = "secondary-button chat-task-stop"'));
   assert.ok(app.includes('"/api/core/jobs/" + encodeURIComponent(jobId) + "/cancel"'));
   assert.ok(app.includes("Generation stopped. You can rewrite and resend your prompt."));
+  assert.ok(app.includes('taskStatus.className = "chat-task-status"'));
+  assert.ok(app.includes('restoredStatus.textContent = job.status === "queued" ? statusText'));
+  assert.ok(app.includes("job.checkpoints?.[job.checkpoints.length - 1]?.summary"));
   assert.ok(!app.includes("Continue response"));
 });
 
