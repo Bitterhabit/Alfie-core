@@ -756,11 +756,12 @@ test("temporary permission prompts are not persisted as reusable approval action
 });
 
  
-test("permission retry reuses the existing user message without duplicating it or entering background mode", async () => {
+test("ordinary chat uses persistent background tasks while permission retry stays foreground", async () => {
   const app = await fs.readFile(new URL("app.js", root), "utf8");
   assert.ok(app.includes("skipPersistUser = false, forceForeground = false"));
   assert.ok(app.includes('await sendMessage(card.retryPrompt, { skipPersistUser: true, forceForeground: true })'));
-  assert.ok(app.includes('if ($("#background-task-toggle")?.checked && !forceForeground)'));
+  assert.ok(app.includes("if (!forceForeground) {"));
+  assert.ok(!app.includes("background-task-toggle"));
 });
 
 test("online providers cannot be selected until a server API key is configured", async () => {
