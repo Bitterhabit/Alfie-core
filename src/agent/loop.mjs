@@ -167,7 +167,7 @@ export async function readStreamedProviderText(endpoint, response, { onDelta, si
     if (payload.prompt_eval_count !== undefined) usageRaw.prompt_eval_count = payload.prompt_eval_count;
     if (endpoint.provider === "ollama" && payload.done === true) {
       if (["length", "max_tokens", "max_output_tokens"].includes(String(payload.done_reason || "").toLowerCase())) {
-        throw Object.assign(new Error("The model reached its output limit before completing the response."), { code: "PROVIDER_OUTPUT_LIMIT" });
+        throw Object.assign(new Error("The model reached its output limit before completing the response."), { code: "PROVIDER_OUTPUT_LIMIT", partialContent: fullText });
       }
       completionMarkerSeen = true;
     }
@@ -201,7 +201,7 @@ export async function readStreamedProviderText(endpoint, response, { onDelta, si
   }
   if (buffer.trim()) handleLine(buffer);
   if (!completionMarkerSeen) {
-    throw Object.assign(new Error("The model stream ended before its completion marker was received."), { code: "PROVIDER_STREAM_INCOMPLETE" });
+    throw Object.assign(new Error("The model stream ended before its completion marker was received."), { code: "PROVIDER_STREAM_INCOMPLETE", partialContent: fullText });
   }
   if (mode === "detecting" && pendingLeading && typeof onDelta === "function") {
     const trimmedStart = pendingLeading.trimStart();
@@ -693,7 +693,9 @@ export class AgentLoop {
               this.dispatcher.resetTurn(turnId);
               return {
                 status: "stream_interrupted",
-                message: "The model response was interrupted before completion. Please try again.",
+                message: String(providerError?.partialContent || "").trim()
+                  ? `${String(providerError.partialContent).trim()}\n\n[Alfie could not finish this response. The model reached its output limit or the stream ended early. Please ask for a shorter or split response.]`
+                  : "The model response was interrupted before completion. Please try again.",
                 steps,
                 provider: "local",
                 code: providerError.code || "PROVIDER_STREAM_INTERRUPTED"
