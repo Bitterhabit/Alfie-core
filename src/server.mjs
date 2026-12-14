@@ -269,7 +269,7 @@ export function createAlfieCoreServer({
         }
       });
       if (result.status === "timeout") throw Object.assign(new Error(result.message || "Chat task exceeded its processing budget."), { code: "CHAT_TASK_TIMEOUT" });
-      const assistantMessage = String(result.message || "The background task finished without a response.").slice(0, 36000);
+      const assistantMessage = String(result.message || "The background task finished without a response.");
       await jobEngine.reportProgress(userId, job.id, 90, "Saving the response to your conversation");
       const approvalActionCard = result.status === "awaiting_user_approval" && result.actionId
         ? {
