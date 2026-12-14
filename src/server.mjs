@@ -256,6 +256,7 @@ export function createAlfieCoreServer({
       const result = await agentLoop.run({
         userId,
         onDelta: (chunk) => { streamedAssistantText += String(chunk || ""); },
+        streamOutput: true,
         messages: cleanMessages(input.messages),
         dashboardState: input.dashboardState || {},
         mode: ["auto", "light", "standard", "work"].includes(input.mode) ? input.mode : "auto",
