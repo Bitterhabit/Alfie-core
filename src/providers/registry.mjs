@@ -350,7 +350,7 @@ export function normaliseEndpoint(value = {}, index = 0, { defaultTrustedLocal =
     model: String(value.model || "").trim().slice(0, 200),
     apiKey: String(value.apiKey || "").trim(),
     temperature: boundedNumber(value.temperature, 0.4, 0, 2),
-    maxTokens: boundedNumber(value.maxTokens, 700, 64, 4096, true)
+    maxTokens: boundedNumber(value.maxTokens, 8192, 64, 16384, true)
   };
 }
 
@@ -770,6 +770,13 @@ export class ProviderRegistry {
     }
     if (stream) return response;
     const payload = await response.json();
+    const finishReason = payload?.choices?.find((choice) => choice?.finish_reason)?.finish_reason;
+    const doneReason = payload?.done_reason;
+    if (["length", "max_tokens", "max_output_tokens"].includes(String(finishReason || doneReason || "").toLowerCase())) {
+      throw Object.assign(new Error("The model reached its configured output limit before completing the response."), {
+        code: "PROVIDER_OUTPUT_LIMIT"
+      });
+    }
     const content = endpoint.provider === "ollama"
       ? payload?.message?.content
       : payload?.choices?.[0]?.message?.content;
