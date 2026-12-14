@@ -16,7 +16,9 @@ Every ordinary chat turn is submitted as a persisted background task. Generation
 
 - If a task proposes a write or external action, it pauses for the existing explicit approval flow. Alfie cannot approve its own action.
 - Review pending actions under **Tools & access**.
-- Background tasks also appear in the workshop/job list under **Tools & access**. Use **Cancel** to stop a queued/running task or reject its pending approval.
+- While viewing an active chat response, use its **Stop** control to cancel that specific task. The same task can also be cancelled from the job list under **Tools & access**.
+- When a streamed response is stopped, Alfie saves the text produced so far in the original conversation and marks it as stopped. There is no **Continue** action; edit or resend the prompt to try again.
+- Cancelling a task that is waiting for approval rejects the pending action.
 
 ## Limits and recovery
 
