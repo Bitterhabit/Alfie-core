@@ -46,7 +46,7 @@ test("Ollama provider stream requires done=true and rejects output-limit complet
         headers: { "content-type": "text/event-stream" }
       })
     ),
-    (error) => error.code === "PROVIDER_OUTPUT_LIMIT"
+    (error) => error.code === "PROVIDER_OUTPUT_LIMIT" && error.partialContent === "Cut off"
   );
 });
 
