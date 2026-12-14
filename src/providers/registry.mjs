@@ -770,16 +770,17 @@ export class ProviderRegistry {
     }
     if (stream) return response;
     const payload = await response.json();
+    const content = endpoint.provider === "ollama"
+      ? payload?.message?.content
+      : payload?.choices?.[0]?.message?.content;
     const finishReason = payload?.choices?.find((choice) => choice?.finish_reason)?.finish_reason;
     const doneReason = payload?.done_reason;
     if (["length", "max_tokens", "max_output_tokens"].includes(String(finishReason || doneReason || "").toLowerCase())) {
       throw Object.assign(new Error("The model reached its configured output limit before completing the response."), {
-        code: "PROVIDER_OUTPUT_LIMIT"
+        code: "PROVIDER_OUTPUT_LIMIT",
+        partialContent: String(content || "")
       });
     }
-    const content = endpoint.provider === "ollama"
-      ? payload?.message?.content
-      : payload?.choices?.[0]?.message?.content;
     if (!String(content || "").trim()) throw new Error("The model returned an empty response.");
     return { content: String(content).trim(), raw: payload };
   }
