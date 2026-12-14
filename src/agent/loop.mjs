@@ -165,24 +165,24 @@ export async function readStreamedProviderText(endpoint, response, { onDelta, si
     if (payload.usage) usageRaw.usage = payload.usage;
     if (payload.eval_count !== undefined) usageRaw.eval_count = payload.eval_count;
     if (payload.prompt_eval_count !== undefined) usageRaw.prompt_eval_count = payload.prompt_eval_count;
+    const choices = Array.isArray(payload.choices) ? payload.choices : [];
+    const finishReason = choices.find((choice) => choice?.finish_reason !== undefined && choice?.finish_reason !== null)?.finish_reason;
+    const delta = endpoint.provider === "ollama"
+      ? payload?.message?.content
+      : payload?.choices?.[0]?.delta?.content;
+    if (delta) emitChunk(String(delta));
     if (endpoint.provider === "ollama" && payload.done === true) {
       if (["length", "max_tokens", "max_output_tokens"].includes(String(payload.done_reason || "").toLowerCase())) {
         throw Object.assign(new Error("The model reached its output limit before completing the response."), { code: "PROVIDER_OUTPUT_LIMIT", partialContent: fullText });
       }
       completionMarkerSeen = true;
     }
-    const choices = Array.isArray(payload.choices) ? payload.choices : [];
-    const finishReason = choices.find((choice) => choice?.finish_reason !== undefined && choice?.finish_reason !== null)?.finish_reason;
     if (finishReason !== undefined) {
       if (["length", "max_tokens", "max_output_tokens"].includes(String(finishReason).toLowerCase())) {
         throw Object.assign(new Error("The model reached its output limit before completing the response."), { code: "PROVIDER_OUTPUT_LIMIT", partialContent: fullText });
       }
       completionMarkerSeen = true;
     }
-    const delta = endpoint.provider === "ollama"
-      ? payload?.message?.content
-      : payload?.choices?.[0]?.delta?.content;
-    if (delta) emitChunk(String(delta));
   };
 
   while (true) {
